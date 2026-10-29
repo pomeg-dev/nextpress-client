@@ -1,0 +1,70 @@
+{
+  "name": "@pomeg-dev/nextpress-client",
+  "version": "0.0.0",
+  "description": "Shared frontend library for Nextpress (headless WordPress + Next.js) sites.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./preview": "./preview.ts",
+    "./analytics": "./analytics.ts",
+    "./i18n": "./i18n.ts",
+    "./types": "./src/types.ts",
+    "./config": "./src/config.ts",
+    "./package.json": "./package.json"
+  },
+  "types": "./src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pomeg-dev/nextpress-client.git"
+  },
+  "files": [
+    "src",
+    "bin",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "release": "changeset publish",
+    "prepublishOnly": "tsc --noEmit"
+  },
+  "dependencies": {
+    "classnames": "^2.5.1",
+    "html-react-parser": "^5.1.18",
+    "pako": "^2.1.0"
+  },
+  "peerDependencies": {
+    "@next/third-parties": "^15.2",
+    "next": "^15.5",
+    "next-intl": "^4.3",
+    "react": "^18.2",
+    "react-dom": "^18.2"
+  },
+  "peerDependenciesMeta": {
+    "@next/third-parties": {
+      "optional": true
+    },
+    "next-intl": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.0.3",
+    "@next/third-parties": "^15.2.4",
+    "@types/node": "^20.19.43",
+    "@types/pako": "^2.0.4",
+    "@types/react": "^18.3.31",
+    "next": "^15.5.24",
+    "next-intl": "^4.14.9",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "typescript": "^5.4.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  }
+}

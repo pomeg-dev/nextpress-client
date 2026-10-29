@@ -1,0 +1,152 @@
+import React from "react";
+import type { Block } from "../types";
+import type {
+  BlockComponent,
+  BlockLoader,
+  BlockModule,
+  BlockRegistry,
+  ParserContext,
+} from "./types";
+import { Fallback } from "./fallback";
+
+/**
+ * Registry-based block parser. Replaces the boilerplate's `fs` + `process.cwd()`
+ * + relative `themes/` dynamic imports (design rule 5): every block resolves
+ * through the merged registry the consumer passes as `config.blocks`, layered
+ * over the package core defaults.
+ *
+ * The `parser` context (registry, API URL, locale) is threaded down to every
+ * block and inner block. A block renders its children with
+ * `<BlockParser blocks={innerBlocks} parser={parser} />`, so the registry and
+ * locale reach arbitrarily deep nesting (design rule 9).
+ */
+
+/** Per-registry cache of resolved components, so each block loads once. */
+const resolvedCache = new WeakMap<BlockRegistry, Map<string, BlockComponent | null>>();
+
+function cacheFor(registry: BlockRegistry): Map<string, BlockComponent | null> {
+  let cache = resolvedCache.get(registry);
+  if (!cache) {
+    cache = new Map();
+    resolvedCache.set(registry, cache);
+  }
+  return cache;
+}
+
+function getComponent(mod: BlockModule): BlockComponent {
+  const anyMod = mod as { default?: BlockComponent } & Record<string, BlockComponent>;
+  return anyMod.default || (Object.values(anyMod)[0] as BlockComponent);
+}
+
+/**
+ * The registry keys block names as WordPress emits them (`core/group`,
+ * `acf/<theme>--<name>`). A few forgiving aliases cover registries generated
+ * with or without the `acf/`/`core/` prefix.
+ */
+function candidateKeys(blockName: string): string[] {
+  const keys = [blockName];
+  if (blockName.startsWith("acf/")) keys.push(blockName.slice(4));
+  if (!blockName.includes("/")) keys.push(`core/${blockName}`);
+  return keys;
+}
+
+function findLoader(blockName: string, registry: BlockRegistry): BlockLoader | undefined {
+  for (const key of candidateKeys(blockName)) {
+    const loader = registry[key];
+    if (loader) return loader;
+  }
+  return undefined;
+}
+
+async function resolveComponent(
+  blockName: string,
+  registry: BlockRegistry
+): Promise<BlockComponent | null> {
+  const cache = cacheFor(registry);
+  if (cache.has(blockName)) return cache.get(blockName) ?? null;
+
+  const loader = findLoader(blockName, registry);
+  if (!loader) {
+    cache.set(blockName, null);
+    return null;
+  }
+
+  try {
+    const component = getComponent(await loader());
+    cache.set(blockName, component);
+    return component;
+  } catch {
+    // A registry entry that fails to load falls back rather than crashing the
+    // page; cache the miss so we don't retry the broken import every render.
+    cache.set(blockName, null);
+    return null;
+  }
+}
+
+/**
+ * Pre-resolve a list of block names so their components are loaded and cached
+ * before first render. Replaces the boilerplate's `warmComponentCache`; failures
+ * are swallowed (a missing block simply isn't warmed).
+ */
+export async function warmRegistry(
+  registry: BlockRegistry,
+  blockNames: string[]
+): Promise<void> {
+  await Promise.all(blockNames.map((name) => resolveComponent(name, registry)));
+}
+
+export interface BlockParserProps {
+  blocks?: Block[] | null;
+  /**
+   * Parser context (registry, API URL, locale). The top-level parser from
+   * `createNextpress().blocks.BlockParser` supplies this; nested blocks forward
+   * the `parser` prop they receive.
+   */
+  parser: ParserContext;
+  /** Override the threaded locale for this subtree; defaults to `parser.language`. */
+  language?: string;
+}
+
+export function BlockParser({ blocks, parser, language }: BlockParserProps) {
+  if (!blocks || blocks.length === 0) return null;
+
+  const ctx: ParserContext =
+    language !== undefined && language !== parser.language
+      ? { ...parser, language }
+      : parser;
+
+  return (
+    <>
+      {blocks.map((block, index) => (
+        <BlockRenderer key={block.id ?? index} block={block} parser={ctx} />
+      ))}
+    </>
+  );
+}
+
+const BlockRenderer: React.FC<{ block: Block; parser: ParserContext }> = async ({
+  block,
+  parser,
+}) => {
+  const { blockName, innerBlocks } = block;
+
+  if (blockName) {
+    const Component = await resolveComponent(blockName, parser.registry);
+    if (Component) {
+      return <Component {...block} language={parser.language} parser={parser} />;
+    }
+
+    // Unknown block with raw HTML: hand it to the fallback, which parses the
+    // HTML and recurses into any inner blocks.
+    if (block.innerHTML) {
+      return <Fallback {...block} language={parser.language} parser={parser} />;
+    }
+  }
+
+  // No name match and no HTML: render inner blocks directly if there are any.
+  if (innerBlocks && innerBlocks.length > 0) {
+    return <BlockParser blocks={innerBlocks} parser={parser} />;
+  }
+
+  return null;
+};

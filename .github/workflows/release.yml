@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Only one release run per branch at a time, so a fast follow-up push can't race
+# the Version Packages PR or a publish.
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the Version Packages PR / tags
+      pull-requests: write # open and update that PR
+      packages: write # publish to GitHub Packages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@pomeg-dev"
+
+      - run: npm ci
+
+      # When changesets exist, this opens/updates a "Version Packages" PR that
+      # applies them (bumping package.json + CHANGELOG.md). When that PR is
+      # merged and no changesets remain, it runs `npm run release`
+      # (`changeset publish`) to publish to GitHub Packages.
+      - name: Create release PR or publish
+        uses: changesets/action@v1
+        with:
+          version: npm run version
+          publish: npm run release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

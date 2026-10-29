@@ -1,0 +1,68 @@
+/**
+ * URL helpers. Merged from the three sources (RECONCILIATION §2 utils/url):
+ * 25's trailing-slash normalisation before stripping, and 26's
+ * `string | URL` support plus `stripTrailingSlash`.
+ *
+ * Design rule 3: no `process.env` reads. `linkFilter` takes the API URL
+ * explicitly (threaded from `ctx.apiUrl` via the block parser), so a missing
+ * URL means "don't rewrite", never a silent env fallback.
+ */
+
+type urlString = string;
+
+export function getLastPath(urlString: urlString): string {
+  // if is not a valid url string
+  if (urlString.includes("http") === false)
+    urlString = "https://www.website.com/" + urlString;
+  const url = new URL(urlString);
+  const path = url.pathname.split("/");
+  if (path[path.length - 1] === "/") path.pop();
+  if (path[path.length - 1] === "") path.pop();
+  return "/" + path[path.length - 1];
+}
+
+export function stripTrailingSlash(path: string): string {
+  if (!path || path === "/") return path;
+  return path.endsWith("/") ? path.slice(0, -1) : path;
+}
+
+export function getBaseURL(url: string): string {
+  const urlObj = new URL(url);
+  return `${urlObj.protocol}//${urlObj.host}/`;
+}
+
+/**
+ * Rewrite a WordPress URL to a site-relative path by stripping the API base.
+ * Run on every link (nav menus, inline content) so CMS links resolve against
+ * the Next.js site instead of the headless WordPress origin.
+ *
+ * Document links (`.pdf`, `.doc`, `.docx`) are returned untouched.
+ *
+ * @param linkUrl The URL to filter. `undefined` yields `"#"`.
+ * @param apiUrl  The WordPress base URL to strip. Omit to skip rewriting.
+ */
+export function linkFilter(
+  linkUrl: string | URL | undefined,
+  apiUrl?: string
+): string {
+  if (!linkUrl) return "#";
+
+  const linkUrlString = typeof linkUrl === "string" ? linkUrl : linkUrl.toString();
+  if (linkUrlString.includes(".pdf")) return linkUrlString;
+  if (linkUrlString.includes(".doc")) return linkUrlString;
+  if (linkUrlString.includes(".docx")) return linkUrlString;
+
+  let newLinkUrl = linkUrlString;
+
+  if (apiUrl) {
+    // Strip any trailing slash from the API URL first (25's fix). Otherwise
+    // removing ".../trevanti/" from ".../trevanti/about/" also eats the
+    // separator slash before "about", leaving a relative "about/" href that
+    // accumulates onto the current path instead of navigating to "/about/".
+    const normalizedApiUrl = apiUrl.replace(/\/+$/, "");
+    newLinkUrl = linkUrlString.replace(normalizedApiUrl, "");
+  }
+
+  // 26: normalise the result's trailing slash.
+  return stripTrailingSlash(newLinkUrl);
+}
