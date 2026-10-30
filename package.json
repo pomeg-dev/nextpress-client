@@ -7,7 +7,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./handlers": "./handlers.ts",
     "./preview": "./preview.ts",
+    "./preview-server": "./preview-server.ts",
     "./analytics": "./analytics.ts",
     "./i18n": "./i18n.ts",
     "./types": "./src/types.ts",
@@ -22,6 +24,11 @@
   "files": [
     "src",
     "bin",
+    "handlers.ts",
+    "preview.ts",
+    "preview-server.ts",
+    "analytics.ts",
+    "i18n.ts",
     "CHANGELOG.md"
   ],
   "scripts": {

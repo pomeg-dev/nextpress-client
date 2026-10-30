@@ -111,9 +111,9 @@ This is the brief for building `nextpress-client` v1. For every frontend `src/` 
 
 ## 4. Dependency hygiene (consumer side, during pilot)
 
-- [ ] 26 already updated `eslint-config-next` to 15 and dropped `vercel` and `string`. Apply the same in the 25 pilot branch and in B.
-- [ ] B: remove the stray `install` package; check whether the three.js libraries belong in a starter.
-- [ ] Package `peerDependencies`: `next ^15.5`, `react` / `react-dom` matching consumers (all three are on `18.2.0`).
+- [x] 26 already updated `eslint-config-next` to 15 and dropped `vercel` and `string`. Done in the 25 pilot branch (`eslint-config-next ^15.5.27`, no `vercel`/`string`). B is reference-only (never edit) — carry this over when B is migrated later.
+- [ ] B: remove the stray `install` package; check whether the three.js libraries belong in a starter. **Deferred** — B is reference-only; do this when B itself is migrated post-pilot.
+- [x] Package `peerDependencies`: `next ^15.5`, `react` / `react-dom` matching consumers (all three are on `18.2.0`). Set in `package.json`.
 
 ## 5. Decisions for Vic before extraction
 

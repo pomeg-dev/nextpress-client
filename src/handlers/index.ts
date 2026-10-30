@@ -7,8 +7,17 @@ import { createFileProxyHandler } from "./file-proxy";
 import { createBlocksSchemaHandler, type BlocksSchemaOptions } from "./blocks-schema";
 import { createPreviewHealthHandler } from "../preview/health";
 
-export { REVALIDATE_SECRET_HEADER } from "./revalidate";
+export { REVALIDATE_SECRET_HEADER } from "./constants";
 export type { BlocksSchemaOptions } from "./blocks-schema";
+export {
+  createRevalidateHandler,
+  createSitemapProxyHandler,
+  createDraftHandler,
+  createVideoProxyHandler,
+  createFileProxyHandler,
+  createBlocksSchemaHandler,
+  createPreviewHealthHandler,
+};
 
 /**
  * Handler factories bound to the resolved config context. Each returns a route
@@ -16,9 +25,18 @@ export type { BlocksSchemaOptions } from "./blocks-schema";
  * line, e.g.:
  *
  * ```ts
- * import { nextpress } from "@/nextpress.config";
- * export const { GET } = nextpress.handlers.revalidate();
+ * import { handlers } from "@/nextpress.handlers";
+ * export const { GET } = handlers.revalidate();
  * ```
+ *
+ * This module is server-only (it imports `next/cache`, `next/headers` and
+ * `node:crypto`). It ships from the package subpath
+ * `@pomeg-dev/nextpress-client/handlers`, deliberately NOT off the root
+ * `createNextpress` instance: the root instance is imported by client components
+ * (for data functions like `getPosts`), and Next rejects `next/cache` /
+ * `next/headers` anywhere in a client module graph — even behind a dynamic
+ * `import()`. Route files, where handlers are wired, are always server-only, so
+ * the subpath is their correct home.
  *
  * Instantiation is lazy: a handler only validates its required config (secret,
  * frontendUrl) when the consumer actually wires it.

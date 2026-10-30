@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
 import type { NextpressContext } from "../config";
+import { REVALIDATE_SECRET_HEADER } from "./constants";
 
-/** Header the revalidate endpoint reads the shared secret from. Never a query param. */
-export const REVALIDATE_SECRET_HEADER = "x-nextpress-revalidate-secret";
+export { REVALIDATE_SECRET_HEADER };
 
 const BASE_ALLOWED_TAGS = ["posts", "sitemap", "taxonomy", "form"];
 const ALLOWED_TAG_PREFIXES = ["post-type-", "post-ids-"];

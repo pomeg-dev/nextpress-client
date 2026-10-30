@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { cache } from "./cache";
 import type { NextpressContext } from "../config";
 import { NextpressFetchError } from "./posts";
 
