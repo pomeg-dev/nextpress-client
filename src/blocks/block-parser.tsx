@@ -118,16 +118,24 @@ export function BlockParser({ blocks, parser, language }: BlockParserProps) {
   return (
     <>
       {blocks.map((block, index) => (
-        <BlockRenderer key={block.id ?? index} block={block} parser={ctx} />
+        <BlockRendererJSX key={block.id ?? index} block={block} parser={ctx} />
       ))}
     </>
   );
 }
 
-const BlockRenderer: React.FC<{ block: Block; parser: ParserContext }> = async ({
+// Async Server Component: resolves the block's component (a dynamic import) and
+// renders it. Typed as a plain async function rather than `React.FC`, whose
+// return type excludes `Promise` under @types/react 19 (async components aren't
+// `FC`). Used as `<BlockRenderer … />`; the function declaration hoists above
+// `BlockParser`.
+async function BlockRenderer({
   block,
   parser,
-}) => {
+}: {
+  block: Block;
+  parser: ParserContext;
+}): Promise<React.ReactElement | null> {
   const { blockName, innerBlocks } = block;
 
   if (blockName) {
@@ -149,4 +157,14 @@ const BlockRenderer: React.FC<{ block: Block; parser: ParserContext }> = async (
   }
 
   return null;
-};
+}
+
+// Async Server Components aren't assignable to the JSX element type in current
+// React typings (their return is a `Promise`) — under @types/react 18 and 19
+// alike. Alias through `FC` for the JSX call site; the RSC runtime awaits the
+// promise at render time. The async `BlockRenderer` above keeps its real
+// (Promise) signature for any direct callers.
+const BlockRendererJSX = BlockRenderer as unknown as React.FC<{
+  block: Block;
+  parser: ParserContext;
+}>;
