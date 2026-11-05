@@ -8,6 +8,7 @@ import type {
   ParserContext,
 } from "./types";
 import { Fallback } from "./fallback";
+import { getActiveRegistry } from "./registry-store";
 
 /**
  * Registry-based block parser. Replaces the boilerplate's `fs` + `process.cwd()`
@@ -15,10 +16,13 @@ import { Fallback } from "./fallback";
  * through the merged registry the consumer passes as `config.blocks`, layered
  * over the package core defaults.
  *
- * The `parser` context (registry, API URL, locale) is threaded down to every
- * block and inner block. A block renders its children with
- * `<BlockParser blocks={innerBlocks} parser={parser} />`, so the registry and
- * locale reach arbitrarily deep nesting (design rule 9).
+ * The `parser` context (API URL, locale) is threaded down to every block and
+ * inner block. A block renders its children with
+ * `<BlockParser blocks={innerBlocks} parser={parser} />`, so the locale reaches
+ * arbitrarily deep nesting (design rule 9). The registry itself is held in the
+ * server-only registry store (see `registry-store.ts`), not on `parser`, since
+ * `parser` is serialized into every block component — including "use client"
+ * ones — and the registry holds loader functions that cannot cross that boundary.
  */
 
 /** Per-registry cache of resolved components, so each block loads once. */
@@ -98,9 +102,9 @@ export async function warmRegistry(
 export interface BlockParserProps {
   blocks?: Block[] | null;
   /**
-   * Parser context (registry, API URL, locale). The top-level parser from
-   * `createNextpress().blocks.BlockParser` supplies this; nested blocks forward
-   * the `parser` prop they receive.
+   * Parser context (API URL, locale) — serializable, safe to pass to client
+   * blocks. The top-level parser from `createNextpress().blocks.BlockParser`
+   * supplies this; nested blocks forward the `parser` prop they receive.
    */
   parser: ParserContext;
   /** Override the threaded locale for this subtree; defaults to `parser.language`. */
@@ -139,7 +143,10 @@ async function BlockRenderer({
   const { blockName, innerBlocks } = block;
 
   if (blockName) {
-    const Component = await resolveComponent(blockName, parser.registry);
+    // The registry lives in the server-only store, not on `parser` — `parser`
+    // is serialized into every block component (including "use client" ones),
+    // and the registry holds loader functions that cannot cross that boundary.
+    const Component = await resolveComponent(blockName, getActiveRegistry());
     if (Component) {
       return <Component {...block} language={parser.language} parser={parser} />;
     }

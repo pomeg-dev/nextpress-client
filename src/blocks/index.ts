@@ -3,6 +3,7 @@ import type { NextpressContext } from "../config";
 import type { Block } from "../types";
 import { BlockParser as BaseBlockParser, warmRegistry } from "./block-parser";
 import { coreBlocks } from "./core";
+import { setActiveRegistry } from "./registry-store";
 import type { BlockRegistry, ParserContext } from "./types";
 
 export type {
@@ -67,9 +68,15 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
   // Consumer entries win over core defaults for the same key (design rule 6).
   const registry: BlockRegistry = { ...coreBlocks, ...(ctx.blocks ?? {}) };
 
+  // Register the merged registry in the server-only store. It is NOT threaded
+  // through the `parser` prop: that prop is serialized into every block
+  // component (including "use client" blocks), and the registry holds loader
+  // functions that cannot cross the server/client boundary. The parser reads it
+  // back from the store at render time (see registry-store.ts).
+  setActiveRegistry(registry);
+
   const BlockParser: React.FC<NextpressBlockParserProps> = ({ blocks, language }) => {
     const parser: ParserContext = {
-      registry,
       apiUrl: ctx.apiUrl,
       language: language ?? ctx.locales?.default,
     };
