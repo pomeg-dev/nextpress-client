@@ -52,10 +52,22 @@ if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not set");
 
 export const nextpress = createNextpress({
   apiUrl,                                       // WordPress base URL (required)
+
+  // One secret, shared with the WordPress `nextpress` plugin. The package
+  // derives an independent HMAC subkey per purpose (preview-token signing and
+  // the revalidate webhook), so a single env var keeps them cryptographically
+  // separate. No fallback — if no secret below is set, preview and revalidate
+  // throw at startup.
+  secret: process.env.NEXTPRESS_CLIENT_SECRET,
+
+  // Legacy secrets — accepted ALONGSIDE `secret` during migration, so a token
+  // minted by either the old or the new plugin still verifies. Drop these once
+  // the plugin is on the unified secret.
   previewSecret: process.env.NEXTPRESS_PREVIEW_SECRET,
   revalidate: process.env.REVALIDATE_SECRET
     ? { secret: process.env.REVALIDATE_SECRET }
     : undefined,
+
   blocks,                                       // generated registry (see below)
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
@@ -83,6 +95,25 @@ import { createPreviewServer } from "@pomeg-dev/nextpress-client/preview-server"
 import { nextpress } from "@/nextpress.config";
 export const preview = createPreviewServer(nextpress.config, nextpress.blocks.BlockParser);
 ```
+
+## Secrets
+
+Set **one** secret, `NEXTPRESS_CLIENT_SECRET`, to the same value here and in the
+WordPress `nextpress` plugin. From it the package derives a separate key per
+purpose (`nextpress:preview:v1` for preview-token signing, `nextpress:revalidate:v1`
+for the `x-nextpress-revalidate-secret` revalidate header) — the plugin derives
+the identical values, so the two sides interoperate without sharing a raw key per
+feature. There is **no fallback**: if no secret is configured, preview and
+revalidate throw.
+
+Migrating from the old split secrets:
+
+- The legacy `previewSecret` and `revalidate.secret` are accepted *alongside*
+  `secret`, so you can set all of them while the plugin flips over, then delete
+  the legacy ones.
+- The plugin must send the derived revalidate header **before** a site relies on
+  it — revalidate is authenticated now (a shared secret in a header, never the
+  query string), so an unauthenticated webhook no longer busts the cache.
 
 ## Block registry
 
