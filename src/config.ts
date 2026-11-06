@@ -81,7 +81,16 @@ export interface NextpressConfig {
   apiUrl: string;
   /** Public site URL, explicit — no env-precedence guessing. */
   frontendUrl?: string;
-  /** Preview token signing secret. Required for preview; no fallback. */
+  /**
+   * Unified shared secret (`NEXTPRESS_CLIENT_SECRET`). When set, the package
+   * derives per-purpose subkeys from it (HMAC) for preview-token signing and the
+   * revalidate webhook — one env var, cryptographically separated. The WordPress
+   * plugin must derive the same values. `previewSecret` / `revalidate.secret`
+   * still work as legacy overrides and are accepted alongside this during a
+   * rollout. No fallback — if nothing is configured, preview/revalidate throw.
+   */
+  secret?: string;
+  /** Legacy preview token signing secret (raw HMAC key). Prefer `secret`. */
   previewSecret?: string;
   revalidate?: NextpressRevalidateConfig;
   sitemap?: NextpressSitemapConfig;
@@ -123,6 +132,8 @@ export interface NextpressContext {
   revalidate?: NextpressRevalidateConfig;
   /** Resolved sitemap cache durations (defaults applied). */
   sitemap: Required<NextpressSitemapConfig>;
+  /** Unified shared secret; per-purpose subkeys are derived from it (§6b). */
+  secret?: string;
   previewSecret?: string;
   locales?: NextpressLocalesConfig;
   /** Consumer block registry, merged over core defaults by the blocks module. */
@@ -164,6 +175,7 @@ export function resolveConfig(config: NextpressConfig): NextpressContext {
       staleWhileRevalidate:
         config.sitemap?.staleWhileRevalidate ?? DEFAULT_SITEMAP_CACHE.staleWhileRevalidate,
     },
+    secret: config.secret,
     previewSecret: config.previewSecret,
     locales: config.locales,
     blocks: config.blocks,

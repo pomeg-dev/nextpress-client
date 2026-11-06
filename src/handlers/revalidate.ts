@@ -1,9 +1,22 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
 import type { NextpressContext } from "../config";
 import { REVALIDATE_SECRET_HEADER } from "./constants";
+import { deriveRevalidateToken } from "../utils/derive-key";
 
 export { REVALIDATE_SECRET_HEADER };
+
+/** Constant-time check of the provided header against any accepted value. */
+function headerMatches(provided: string, accepted: string[]): boolean {
+  const p = Buffer.from(provided);
+  let ok = false;
+  for (const value of accepted) {
+    const a = Buffer.from(value);
+    if (a.length === p.length && crypto.timingSafeEqual(a, p)) ok = true;
+  }
+  return ok;
+}
 
 const BASE_ALLOWED_TAGS = ["posts", "sitemap", "taxonomy", "form"];
 const ALLOWED_TAG_PREFIXES = ["post-type-", "post-ids-"];
@@ -21,10 +34,15 @@ const ALLOWED_TAG_PREFIXES = ["post-type-", "post-ids-"];
  *   response and pending timers never fire.
  */
 export function createRevalidateHandler(ctx: NextpressContext) {
-  const secret = ctx.revalidate?.secret;
-  if (!secret) {
+  // Accept the header derived from the unified secret (§6b) and/or the legacy raw
+  // `revalidate.secret`, so a site can run both while the WP plugin flips over.
+  const accepted: string[] = [];
+  if (ctx.secret) accepted.push(deriveRevalidateToken(ctx.secret));
+  if (ctx.revalidate?.secret) accepted.push(ctx.revalidate.secret);
+
+  if (accepted.length === 0) {
     throw new Error(
-      "[nextpress] handlers.revalidate() requires `revalidate.secret`. Set it in createNextpress({ revalidate: { secret } })."
+      "[nextpress] handlers.revalidate() requires a shared secret. Set `secret` in createNextpress({ secret }) (preferred) or `revalidate.secret`."
     );
   }
 
@@ -33,7 +51,7 @@ export function createRevalidateHandler(ctx: NextpressContext) {
 
   async function GET(request: NextRequest) {
     const provided = request.headers.get(REVALIDATE_SECRET_HEADER);
-    if (!provided || provided !== secret) {
+    if (!provided || !headerMatches(provided, accepted)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
