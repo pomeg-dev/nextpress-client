@@ -120,8 +120,7 @@ Migrating from the old split secrets:
 Core blocks ship as defaults; theme blocks come from a generated registry:
 
 ```bash
-node --experimental-strip-types \
-  node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.ts \
+node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs \
   --themes-dir themes --import-prefix @themes \
   --out src/blocks.registry.generated.ts
 ```

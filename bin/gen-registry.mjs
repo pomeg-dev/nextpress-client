@@ -9,10 +9,14 @@
  * (design rule 5): the filesystem is read once here, at build time, not on
  * every render.
  *
+ * Plain JS (ESM) on purpose: it runs directly with `node`, with no build step
+ * and no type-stripping. Node's `--experimental-strip-types` refuses `.ts`
+ * files under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`),
+ * which is exactly where this bin lives on a real install — so the bin must be
+ * runnable JavaScript, not a `.ts` the consumer has to strip.
+ *
  * Usage (from the consumer root):
- *   node --experimental-strip-types node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.ts
- *   # or via tsx:
- *   tsx node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.ts
+ *   node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs
  *
  * Flags:
  *   --themes-dir <path>   themes directory         (default: src/themes)
@@ -21,19 +25,21 @@
  *
  * A block directory must contain an `index.ts`/`index.tsx` (the component). The
  * emitted key is `acf/<theme>--<block>`, matching the WordPress block name.
+ *
+ * @typedef {{ themesDir: string, out: string, importPrefix: string }} Options
+ * @typedef {{ key: string, specifier: string }} Entry
  */
 
 import { promises as fs } from "fs";
 import path from "path";
 
-interface Options {
-  themesDir: string;
-  out: string;
-  importPrefix: string;
-}
-
-function parseArgs(argv: string[]): Options {
-  const opts: Options = {
+/**
+ * @param {string[]} argv
+ * @returns {Options}
+ */
+function parseArgs(argv) {
+  /** @type {Options} */
+  const opts = {
     themesDir: "src/themes",
     out: "src/blocks.registry.generated.ts",
     importPrefix: "@/themes",
@@ -51,7 +57,8 @@ function parseArgs(argv: string[]): Options {
 
 const INDEX_FILES = ["index.tsx", "index.ts", "index.jsx", "index.js"];
 
-async function isDirectory(p: string): Promise<boolean> {
+/** @param {string} p @returns {Promise<boolean>} */
+async function isDirectory(p) {
   try {
     return (await fs.stat(p)).isDirectory();
   } catch {
@@ -59,7 +66,8 @@ async function isDirectory(p: string): Promise<boolean> {
   }
 }
 
-async function hasIndex(blockDir: string): Promise<boolean> {
+/** @param {string} blockDir @returns {Promise<boolean>} */
+async function hasIndex(blockDir) {
   for (const name of INDEX_FILES) {
     try {
       await fs.access(path.join(blockDir, name));
@@ -71,12 +79,8 @@ async function hasIndex(blockDir: string): Promise<boolean> {
   return false;
 }
 
-interface Entry {
-  key: string;
-  specifier: string;
-}
-
-async function collectEntries(opts: Options): Promise<Entry[]> {
+/** @param {Options} opts @returns {Promise<Entry[]>} */
+async function collectEntries(opts) {
   const cwd = process.cwd();
   const themesRoot = path.resolve(cwd, opts.themesDir);
 
@@ -84,7 +88,8 @@ async function collectEntries(opts: Options): Promise<Entry[]> {
     return [];
   }
 
-  const entries: Entry[] = [];
+  /** @type {Entry[]} */
+  const entries = [];
   const themes = (await fs.readdir(themesRoot)).sort();
 
   for (const theme of themes) {
@@ -107,7 +112,8 @@ async function collectEntries(opts: Options): Promise<Entry[]> {
   return entries;
 }
 
-function render(entries: Entry[]): string {
+/** @param {Entry[]} entries @returns {string} */
+function render(entries) {
   const lines = entries.map(
     (e) => `  ${JSON.stringify(e.key)}: () => import(${JSON.stringify(e.specifier)}),`
   );
@@ -123,7 +129,7 @@ export default blocks;
 `;
 }
 
-async function main(): Promise<void> {
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const entries = await collectEntries(opts);
   const outPath = path.resolve(process.cwd(), opts.out);
