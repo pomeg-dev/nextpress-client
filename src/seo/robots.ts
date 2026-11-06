@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import type { NextpressContext } from "../config";
-import { resolveFrontendUrl } from "../utils/url";
+import { resolveFrontendUrl, warnMissingFrontendUrl } from "../utils/url";
 
 /** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
 type GetSettings = (keys: string[]) => Promise<any>;
@@ -62,23 +62,23 @@ export function createRobots(
     }
 
     const base = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
-    if (!base) {
-      throw new Error(
-        "[nextpress] seo.robots needs a frontend URL to build sitemap URLs. Set `frontendUrl` in createNextpress({ frontendUrl }) or the `frontend_url` WordPress setting."
-      );
-    }
-
     const extraDisallow = seo.robotsDisallow ?? [];
     const sitemapNames = seo.sitemaps ?? DEFAULT_SITEMAPS;
 
-    return {
-      rules: [
-        ...AI_BOT_RULES,
-        { userAgent: "*", allow: "/", disallow: "/private/" },
-        ...RSC_DISALLOW,
-        ...extraDisallow.map((path) => ({ userAgent: "*", disallow: path })),
-      ],
-      sitemap: sitemapNames.map((name) => `${base}/${name}`),
-    };
+    const rules: MetadataRoute.Robots["rules"] = [
+      ...AI_BOT_RULES,
+      { userAgent: "*", allow: "/", disallow: "/private/" },
+      ...RSC_DISALLOW,
+      ...extraDisallow.map((path) => ({ userAgent: "*", disallow: path })),
+    ];
+
+    // Sitemap lines need an absolute URL. Without one, still serve the rules —
+    // a failing robots.txt in production is worse than missing sitemap hints.
+    if (!base) {
+      warnMissingFrontendUrl("seo.robots", "Serving robots.txt without sitemap lines.");
+      return { rules };
+    }
+
+    return { rules, sitemap: sitemapNames.map((name) => `${base}/${name}`) };
   };
 }

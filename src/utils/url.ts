@@ -34,6 +34,21 @@ export function stripTrailingSlash(path: string): string {
  * set; callers that require it throw with their own message. The settings fetch
  * is cached, so calling this per request is cheap.
  */
+const warnedMissingFrontendUrl = new Set<string>();
+
+/**
+ * Warn once per call site that no frontend URL resolved — `config.frontendUrl`
+ * and the WordPress `frontend_url` setting are both empty (typical of a local or
+ * staging WordPress). Callers degrade gracefully instead of failing the request.
+ */
+export function warnMissingFrontendUrl(where: string, consequence: string): void {
+  if (warnedMissingFrontendUrl.has(where)) return;
+  warnedMissingFrontendUrl.add(where);
+  console.warn(
+    `[nextpress] ${where}: no frontend URL — \`config.frontendUrl\` and the WordPress \`frontend_url\` setting are both empty. ${consequence} Set \`frontend_url\` in WordPress to fix.`
+  );
+}
+
 export async function resolveFrontendUrl(
   configFrontendUrl: string | undefined,
   getSettings?: (keys: string[]) => Promise<any>

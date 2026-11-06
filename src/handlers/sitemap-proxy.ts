@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { NextpressContext } from "../config";
-import { resolveFrontendUrl } from "../utils/url";
+import { resolveFrontendUrl, warnMissingFrontendUrl } from "../utils/url";
 
 /** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
 type GetSettings = (keys: string[]) => Promise<any>;
@@ -23,7 +23,8 @@ function escapeRegExp(value: string): string {
  * - The frontend URL is `config.frontendUrl` when set, else the WordPress
  *   `frontend_url` setting (decision #1 / §6c) — resolved per request, no
  *   `VERCEL_*`/env guessing. `getSettings` (from the data layer) enables the
- *   fallback; without it, `config.frontendUrl` is required.
+ *   setting fallback. If both are empty, it rewrites to the request origin and
+ *   warns once, rather than failing the sitemap.
  */
 export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: GetSettings) {
   const wordpressUrl = ctx.apiUrl;
@@ -84,11 +85,12 @@ export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: G
   ): Promise<NextResponse> {
     const { slug = [] } = await params;
 
-    const frontendUrl = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
+    let frontendUrl = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
     if (!frontendUrl) {
-      throw new Error(
-        "[nextpress] handlers.sitemapProxy() needs a frontend URL. Set `frontendUrl` in createNextpress({ frontendUrl }), or pass the data layer to createHandlers so the `frontend_url` setting can be read."
-      );
+      // The request's own origin is the host this sitemap is served from, so it
+      // is the right rewrite target when neither config nor WordPress names one.
+      frontendUrl = request.nextUrl.origin;
+      warnMissingFrontendUrl("handlers.sitemapProxy", "Rewriting sitemap URLs to the request origin.");
     }
 
     const upstreamUrl = buildWordPressSitemapUrl(slug);
