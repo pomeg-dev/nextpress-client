@@ -1,5 +1,9 @@
 import type { MetadataRoute } from "next";
 import type { NextpressContext } from "../config";
+import { resolveFrontendUrl } from "../utils/url";
+
+/** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
+type GetSettings = (keys: string[]) => Promise<any>;
 
 // The array element of `MetadataRoute.Robots["rules"]` (its `userAgent` is
 // required, unlike the single-rule form).
@@ -39,12 +43,17 @@ const DEFAULT_SITEMAPS = ["sitemap.xml", "post-sitemap.xml", "page-sitemap.xml"]
  * `config.seo.indexable` replaces the boilerplate's `VERCEL_ENV === "production"`
  * env read (design rule 3) — the consumer resolves it and passes it in. When it's
  * false (staging, previews) everything is disallowed so a non-production deploy
- * is never indexed. The frontend URL comes from `config.frontendUrl` (explicit,
- * no Vercel-URL guessing — decision #1); project-specific disallow paths and the
- * sitemap file list come from config, never baked into the package.
+ * is never indexed. The frontend URL is `config.frontendUrl` when set, else the
+ * WordPress `frontend_url` setting (decision #1 / §6c) — no Vercel-URL guessing;
+ * project-specific disallow paths and the sitemap file list come from config,
+ * never baked into the package. `robots` is async because the settings fallback
+ * fetches (Next supports an async `robots.ts` default export).
  */
-export function createRobots(ctx: NextpressContext): () => MetadataRoute.Robots {
-  return function robots(): MetadataRoute.Robots {
+export function createRobots(
+  ctx: NextpressContext,
+  getSettings: GetSettings
+): () => Promise<MetadataRoute.Robots> {
+  return async function robots(): Promise<MetadataRoute.Robots> {
     const seo = ctx.seo;
 
     // Not a production deploy → keep the whole site out of every index.
@@ -52,13 +61,13 @@ export function createRobots(ctx: NextpressContext): () => MetadataRoute.Robots 
       return { rules: [{ userAgent: "*", disallow: "/" }] };
     }
 
-    if (!ctx.frontendUrl) {
+    const base = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
+    if (!base) {
       throw new Error(
-        "[nextpress] seo.robots needs `frontendUrl` to build sitemap URLs. Set it in createNextpress({ frontendUrl })."
+        "[nextpress] seo.robots needs a frontend URL to build sitemap URLs. Set `frontendUrl` in createNextpress({ frontendUrl }) or the `frontend_url` WordPress setting."
       );
     }
 
-    const base = ctx.frontendUrl;
     const extraDisallow = seo.robotsDisallow ?? [];
     const sitemapNames = seo.sitemaps ?? DEFAULT_SITEMAPS;
 

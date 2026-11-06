@@ -26,6 +26,29 @@ export function stripTrailingSlash(path: string): string {
   return path.endsWith("/") ? path.slice(0, -1) : path;
 }
 
+/**
+ * Resolve the public frontend URL at request time. Explicit `config.frontendUrl`
+ * wins; otherwise fall back to the WordPress `frontend_url` setting — the single
+ * source of truth a client can edit without a redeploy, so a dedicated
+ * `NEXT_PUBLIC_FRONTEND_URL` env var isn't needed. Returns "" when neither is
+ * set; callers that require it throw with their own message. The settings fetch
+ * is cached, so calling this per request is cheap.
+ */
+export async function resolveFrontendUrl(
+  configFrontendUrl: string | undefined,
+  getSettings?: (keys: string[]) => Promise<any>
+): Promise<string> {
+  if (configFrontendUrl) return configFrontendUrl;
+  if (!getSettings) return "";
+  try {
+    const settings = await getSettings(["frontend_url"]);
+    const raw = settings?.frontend_url;
+    return raw ? stripTrailingSlash(String(raw).trim()) : "";
+  } catch {
+    return "";
+  }
+}
+
 export function getBaseURL(url: string): string {
   const urlObj = new URL(url);
   return `${urlObj.protocol}//${urlObj.host}/`;

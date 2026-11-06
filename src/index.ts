@@ -88,7 +88,7 @@ export function createNextpress(config: NextpressConfig) {
   const data = createData(ctx);
   const blocks = createBlocks(ctx);
   const analytics = createAnalyticsApi(ctx);
-  const seo = createSeoApi(ctx);
+  const seo = createSeoApi(ctx, data);
   const page = createPage(ctx, { data, blocks });
 
   // Note: the server-only handlers and preview API are NOT on this instance —

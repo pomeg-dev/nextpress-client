@@ -32,6 +32,7 @@ import type { NextpressContext } from "../config";
 import type { NextpressData } from "../data";
 import type { NextpressBlocks } from "../blocks";
 import { parseTemplateBlocks, additionalPostData } from "../utils/content";
+import { stripTrailingSlash } from "../utils/url";
 import { buildMetadata, NOT_FOUND_METADATA } from "./metadata";
 
 /** The props Next.js passes to a page / `generateMetadata` in the app router. */
@@ -165,8 +166,10 @@ export function createPage(
 
   // The public site URL: explicit config wins, else the WP `frontend_url`
   // setting (single source of truth the client can edit without a redeploy).
+  // Trailing slash stripped so canonical/OG rewrites don't produce `host//path`.
   function resolveFrontendUrl(settings: any): string {
-    return ctx.frontendUrl || settings?.frontend_url || "";
+    const raw = ctx.frontendUrl || settings?.frontend_url || "";
+    return raw ? stripTrailingSlash(String(raw).trim()) : "";
   }
 
   function createCatchAllPage(options: CatchAllPageOptions = {}): CatchAllPage {

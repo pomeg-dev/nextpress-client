@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { NextpressContext } from "../config";
+import { resolveFrontendUrl } from "../utils/url";
+
+/** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
+type GetSettings = (keys: string[]) => Promise<any>;
 
 const USER_AGENT = "Next.js Sitemap Proxy/1.0";
 const ACCEPT = "application/xml, text/xml, */*";
@@ -16,18 +20,13 @@ function escapeRegExp(value: string): string {
  * - Protocol-agnostic hostname match (`https?://`): Yoast may emit `http` URLs
  *   even when the site is `https` (Mission 2025).
  * - Cache durations are configurable, defaulting to the projects' `300/3600`.
- * - `frontendUrl` is explicit config (no `VERCEL_*`/env precedence guessing).
+ * - The frontend URL is `config.frontendUrl` when set, else the WordPress
+ *   `frontend_url` setting (decision #1 / §6c) — resolved per request, no
+ *   `VERCEL_*`/env guessing. `getSettings` (from the data layer) enables the
+ *   fallback; without it, `config.frontendUrl` is required.
  */
-export function createSitemapProxyHandler(ctx: NextpressContext) {
+export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: GetSettings) {
   const wordpressUrl = ctx.apiUrl;
-  const frontendUrl = ctx.frontendUrl;
-
-  if (!frontendUrl) {
-    throw new Error(
-      "[nextpress] handlers.sitemapProxy() requires `frontendUrl`. Set it in createNextpress({ frontendUrl })."
-    );
-  }
-
   const { cacheMaxAge, staleWhileRevalidate } = ctx.sitemap;
 
   // Match the WordPress host under either protocol, so http and https URLs in
@@ -37,25 +36,25 @@ export function createSitemapProxyHandler(ctx: NextpressContext) {
     "g"
   );
 
-  function replaceWordPressUrls(content: string): string {
+  function replaceWordPressUrls(content: string, frontendUrl: string): string {
     let updated = content;
 
     // Remove XSL stylesheet references to prevent CORS issues.
     updated = updated.replace(/<\?xml-stylesheet[^>]*\?>/gi, "");
 
     // Replace the WordPress domain with the frontend domain.
-    updated = updated.replace(hostnameRegex, frontendUrl!);
+    updated = updated.replace(hostnameRegex, frontendUrl);
 
     // Keep WordPress URLs for media files and admin resources.
     updated = updated.replace(
-      new RegExp(`${escapeRegExp(frontendUrl!)}/wp-content/`, "g"),
+      new RegExp(`${escapeRegExp(frontendUrl)}/wp-content/`, "g"),
       `${wordpressUrl}/wp-content/`
     );
 
     const wordpressOnlyPaths = ["/wp-admin/", "/wp-includes/", "/wp-json/"];
     wordpressOnlyPaths.forEach((p) => {
       updated = updated.replace(
-        new RegExp(`${escapeRegExp(frontendUrl!)}${p}`, "g"),
+        new RegExp(`${escapeRegExp(frontendUrl)}${p}`, "g"),
         `${wordpressUrl}${p}`
       );
     });
@@ -84,6 +83,14 @@ export function createSitemapProxyHandler(ctx: NextpressContext) {
     { params }: { params: Promise<{ slug: string[] }> }
   ): Promise<NextResponse> {
     const { slug = [] } = await params;
+
+    const frontendUrl = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
+    if (!frontendUrl) {
+      throw new Error(
+        "[nextpress] handlers.sitemapProxy() needs a frontend URL. Set `frontendUrl` in createNextpress({ frontendUrl }), or pass the data layer to createHandlers so the `frontend_url` setting can be read."
+      );
+    }
+
     const upstreamUrl = buildWordPressSitemapUrl(slug);
 
     try {
@@ -137,7 +144,7 @@ export function createSitemapProxyHandler(ctx: NextpressContext) {
         throw new Error("Upstream response was not XML");
       }
 
-      const processedContent = replaceWordPressUrls(content);
+      const processedContent = replaceWordPressUrls(content, frontendUrl);
 
       return new NextResponse(processedContent, {
         status: 200,

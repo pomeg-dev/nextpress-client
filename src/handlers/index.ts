@@ -1,4 +1,5 @@
 import type { NextpressContext } from "../config";
+import type { NextpressData } from "../data";
 import { createRevalidateHandler } from "./revalidate";
 import { createSitemapProxyHandler } from "./sitemap-proxy";
 import { createDraftHandler } from "./draft";
@@ -40,11 +41,19 @@ export {
  *
  * Instantiation is lazy: a handler only validates its required config (secret,
  * frontendUrl) when the consumer actually wires it.
+ *
+ * Pass the data layer (`createHandlers(nextpress.config, nextpress.data)`) so the
+ * sitemap proxy can read the `frontend_url` WordPress setting when
+ * `config.frontendUrl` isn't set (§6c). Omit it and `config.frontendUrl` is
+ * required for the sitemap proxy.
  */
-export function createHandlers(ctx: NextpressContext) {
+export function createHandlers(
+  ctx: NextpressContext,
+  data?: Pick<NextpressData, "getSettings">
+) {
   return {
     revalidate: () => createRevalidateHandler(ctx),
-    sitemapProxy: () => createSitemapProxyHandler(ctx),
+    sitemapProxy: () => createSitemapProxyHandler(ctx, data?.getSettings),
     draft: () => createDraftHandler(ctx),
     videoProxy: () => createVideoProxyHandler(ctx),
     fileProxy: () => createFileProxyHandler(ctx),
