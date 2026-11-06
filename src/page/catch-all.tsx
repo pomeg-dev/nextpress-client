@@ -60,6 +60,33 @@ export interface CatchAllRenderArgs {
   term?: string;
 }
 
+/** Args for the `renderBefore` slot — the settings-merged pre-content blocks. */
+export interface CatchAllBeforeArgs {
+  beforeContent: any[];
+  post: any;
+}
+
+/**
+ * Args for the `renderMain` slot — the page's main content. `hasSidebar` is true
+ * when a sidebar renders alongside (so the slot can pick the right wrapper class).
+ */
+export interface CatchAllMainArgs {
+  post: any;
+  hasSidebar: boolean;
+}
+
+/** Args for the `renderSidebar` slot — only called when there is sidebar content. */
+export interface CatchAllSidebarArgs {
+  sidebarContent: any[];
+  post: any;
+}
+
+/** Args for the `renderAfter` slot — the settings-merged post-content blocks. */
+export interface CatchAllAfterArgs {
+  afterContent: any[];
+  post: any;
+}
+
 export interface CatchAllPageOptions {
   /**
    * Render a taxonomy archive page (e.g. `/blog/category/news`). The component
@@ -67,6 +94,27 @@ export interface CatchAllPageOptions {
    * Omit to `notFound()` taxonomy routes.
    */
   renderTaxPage?: (args: { taxonomy: string; term: string }) => React.ReactNode;
+  /**
+   * Override just the pre-content region (settings-merged `before_content`).
+   * Default renders `<BlockParser blocks={beforeContent} />`.
+   */
+  renderBefore?: (args: CatchAllBeforeArgs) => React.ReactNode;
+  /**
+   * Override just the main region. Default renders
+   * `<main class="no-sidebar?" data-cpt data-pageurl data-postid>` wrapping the
+   * post's blocks. Return your own `<main>` to change the markup/classes.
+   */
+  renderMain?: (args: CatchAllMainArgs) => React.ReactNode;
+  /**
+   * Override just the sidebar region (only rendered when the post has sidebar
+   * content and it isn't disabled). Default renders `<aside class="sidebar">`.
+   */
+  renderSidebar?: (args: CatchAllSidebarArgs) => React.ReactNode;
+  /**
+   * Override just the post-content region (settings-merged `after_content`).
+   * Default renders `<BlockParser blocks={afterContent} />`.
+   */
+  renderAfter?: (args: CatchAllAfterArgs) => React.ReactNode;
   /**
    * First slug segments that are not WordPress routes and short-circuit to
    * `null`. Default `["favicon.ico", "api", "status"]`.
@@ -78,8 +126,10 @@ export interface CatchAllPageOptions {
    */
   comingSoonPath?: string | null;
   /**
-   * Override the default content render (schema + before/after/sidebar markup).
-   * Receives the resolved post and wrapped content.
+   * Escape hatch: take over the **entire** body render (schema + before + the
+   * main/sidebar/tax layout + after). When set, the per-region slots above
+   * (`renderBefore`/`renderMain`/`renderSidebar`/`renderAfter`) are ignored —
+   * use it only when you need to change the surrounding layout itself.
    */
   renderContent?: (args: CatchAllRenderArgs) => React.ReactNode;
 }
@@ -125,9 +175,48 @@ export function createPage(
       options.comingSoonPath === undefined ? DEFAULT_COMING_SOON_PATH : options.comingSoonPath;
     const comingSoonSlug = comingSoonPath ? comingSoonPath.replace(/^\//, "") : null;
 
-    function defaultRenderContent(args: CatchAllRenderArgs): React.ReactNode {
+    // Default region renderers — each overridable via the matching slot.
+    function defaultBefore({ beforeContent }: CatchAllBeforeArgs): React.ReactNode {
+      return <BlockParser blocks={beforeContent} />;
+    }
+
+    function defaultMain({ post, hasSidebar }: CatchAllMainArgs): React.ReactNode {
+      return (
+        <main
+          className={hasSidebar ? undefined : "no-sidebar"}
+          data-cpt={post?.type?.id || "page"}
+          data-pageurl={post?.slug?.slug || "/"}
+          data-postid={post?.id || 0}
+        >
+          {post?.content && <BlockParser blocks={post.content} />}
+        </main>
+      );
+    }
+
+    function defaultSidebar({ sidebarContent }: CatchAllSidebarArgs): React.ReactNode {
+      return (
+        <aside className="sidebar">
+          <BlockParser blocks={sidebarContent} />
+        </aside>
+      );
+    }
+
+    function defaultAfter({ afterContent }: CatchAllAfterArgs): React.ReactNode {
+      return <BlockParser blocks={afterContent} />;
+    }
+
+    const renderBefore = options.renderBefore ?? defaultBefore;
+    const renderMain = options.renderMain ?? defaultMain;
+    const renderSidebar = options.renderSidebar ?? defaultSidebar;
+    const renderAfter = options.renderAfter ?? defaultAfter;
+
+    // Compose the body from the (overridable) region renderers. The factory owns
+    // the layout that places them (the `content-sidebar` wrapper, the tax branch);
+    // a consumer that needs to change *that* passes `renderContent` instead.
+    function composeContent(args: CatchAllRenderArgs): React.ReactNode {
       const { post, beforeContent, afterContent, sidebarContent, schema, isTaxPage, taxonomy, term } =
         args;
+      const hasSidebar = !!sidebarContent;
 
       return (
         <>
@@ -137,37 +226,22 @@ export function createPage(
               dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
             />
           )}
-          {beforeContent && <BlockParser blocks={beforeContent} />}
+          {renderBefore({ beforeContent, post })}
           {isTaxPage && taxonomy && term ? (
             options.renderTaxPage ? (
               options.renderTaxPage({ taxonomy, term })
             ) : (
               notFound()
             )
-          ) : sidebarContent ? (
+          ) : hasSidebar ? (
             <section className="content-sidebar container">
-              <main
-                data-cpt={post?.type?.id || "page"}
-                data-pageurl={post?.slug?.slug || "/"}
-                data-postid={post?.id || 0}
-              >
-                {post?.content && <BlockParser blocks={post.content} />}
-              </main>
-              <aside className="sidebar">
-                <BlockParser blocks={sidebarContent} />
-              </aside>
+              {renderMain({ post, hasSidebar: true })}
+              {renderSidebar({ sidebarContent: sidebarContent as any[], post })}
             </section>
           ) : (
-            <main
-              className="no-sidebar"
-              data-cpt={post?.type?.id || "page"}
-              data-pageurl={post?.slug?.slug || "/"}
-              data-postid={post?.id || 0}
-            >
-              {post?.content && <BlockParser blocks={post.content} />}
-            </main>
+            renderMain({ post, hasSidebar: false })
           )}
-          {afterContent && <BlockParser blocks={afterContent} />}
+          {renderAfter({ afterContent, post })}
         </>
       );
     }
@@ -275,7 +349,7 @@ export function createPage(
         term,
       };
 
-      return (options.renderContent ?? defaultRenderContent)(renderArgs);
+      return (options.renderContent ?? composeContent)(renderArgs);
     }
 
     async function generateMetadata({ params }: CatchAllPageProps): Promise<Metadata> {
