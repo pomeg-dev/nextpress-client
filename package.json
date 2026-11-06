@@ -17,6 +17,9 @@
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pomeg-dev/nextpress-client.git"

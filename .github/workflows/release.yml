@@ -20,7 +20,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # changesets v3 CLI requires Node 22+ (module.enableCompileCache).
+          node-version: 22
           cache: npm
           registry-url: https://npm.pkg.github.com
           scope: "@pomeg-dev"
