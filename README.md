@@ -21,6 +21,26 @@ module.exports = {
 };
 ```
 
+The package is published to **GitHub Packages** under the `@pomeg-dev` scope.
+Point that scope at the GitHub registry and authenticate with a token that has
+`read:packages`:
+
+```ini
+# .npmrc (consumer repo root)
+@pomeg-dev:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+```bash
+npm install @pomeg-dev/nextpress-client
+```
+
+In CI / Vercel, set `GITHUB_TOKEN` (an org PAT or the Actions token with
+`read:packages`) in the build environment so the install can authenticate. During
+local package development you can instead symlink a checkout (`transpilePackages`
+still applies) — but note that a symlinked dev tree can surface a duplicate-`next`
+type error at build time that a real hoisted install does not have.
+
 ## Configure — `src/nextpress.config.ts`
 
 ```ts
