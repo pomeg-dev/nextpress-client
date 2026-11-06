@@ -1,5 +1,15 @@
 # @pomeg-dev/nextpress-client
 
+## 0.1.1
+
+### Patch Changes
+
+- 5e7e3e3: Docs: document the unified `NEXTPRESS_CLIENT_SECRET` in the consumer setup. The
+  config example now leads with `secret` and marks the legacy `previewSecret` /
+  `revalidate.secret` as migration-only fallbacks, and a new "Secrets" section
+  explains the HMAC-derived per-purpose subkeys, the no-fallback rule, and the
+  plugin-first revalidate-header migration order.
+
 ## 0.1.0
 
 ### Minor Changes
