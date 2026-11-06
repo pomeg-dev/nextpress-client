@@ -158,7 +158,7 @@ Post-extraction review (2026-11-06) against the pilot plus the other consumers. 
 
 ### 6f. Dedup / noise (low effort)
 
-- [ ] **Audit consumer `utils/` against package exports** and delete copies (`getFrontEndUrl` → 6c; the package already exports `linkFilter`, `stripTrailingSlash`, `getBaseURL`, `getLastPath`, `slugify`, `getNavItems`, the `content.ts` template helpers).
-- [ ] **`gen-registry` as a `prebuild`/`predev` npm script** in the consumer so the generated registry can't drift.
+- [x] **Audit consumer `utils/` against package exports** and delete copies. **DONE:** `getFrontEndUrl` deleted (→ 6c, its only caller was the pre-factory page). The package already exports `linkFilter`, `stripTrailingSlash`, `getBaseURL`, `getLastPath`, `slugify`, `getNavItems`, the `content.ts` template helpers — call sites repointed during the module extraction; no other live duplicate found.
+- [x] **`gen-registry` as a `prebuild`/`predev` npm script** in the consumer so the generated registry can't drift. **DONE:** added `gen:registry` + `predev`/`prebuild` hooks to the pilot `package.json`. Verified idempotent (regenerates the committed 64-block file with no diff).
 
 **Suggested order:** 6a (done) → 6b + 6c → 6d → 6e. 6f alongside.
