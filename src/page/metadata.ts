@@ -1,0 +1,104 @@
+// Build a Next.js `Metadata` object from a WordPress post's Yoast head JSON.
+//
+// This is the yoast→Metadata mapping that every consumer's `generateMetadata`
+// copied verbatim. It lives here so the consumer's page file is one line. The
+// API URL comes from config (`ctx.apiUrl`), never `process.env` — the old
+// per-consumer copies read `process.env.NEXT_PUBLIC_API_URL` directly to rewrite
+// canonical/OG URLs from the WP host to the frontend host.
+
+import type { Metadata } from "next";
+import { decode } from "html-entities";
+
+const NOT_FOUND: Metadata = {
+  title: "Not found",
+  description: "Not found",
+};
+
+export { NOT_FOUND as NOT_FOUND_METADATA };
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Map `post.yoastHeadJSON` onto a Next.js `Metadata`. Returns the not-found
+ * metadata when the post has no Yoast data. `apiUrl` is the WordPress base URL
+ * (its occurrences in canonical/OG URLs are rewritten to `frontendUrl`);
+ * `frontendUrl` is the public site URL; `path` is the request path (no leading
+ * slash); `blogPublic` is the WP `blog_public` setting.
+ */
+export function buildMetadata(args: {
+  post: any;
+  apiUrl: string;
+  frontendUrl: string;
+  path: string;
+  blogPublic?: string | number;
+}): Metadata {
+  const { post, apiUrl, frontendUrl, path, blogPublic } = args;
+
+  if (!post || !post.yoastHeadJSON) return NOT_FOUND;
+
+  const yoast = post.yoastHeadJSON;
+  const apiUrlPattern = apiUrl ? new RegExp(escapeRegExp(apiUrl), "g") : null;
+
+  yoast.title = decode(yoast.title);
+  yoast.metadataBase = frontendUrl ? new URL(frontendUrl) : undefined;
+
+  if (yoast.canonical) {
+    const canonical = apiUrlPattern
+      ? yoast.canonical.replace(apiUrlPattern, frontendUrl)
+      : yoast.canonical;
+    yoast.canonical = canonical;
+    yoast.alternates = { canonical };
+  } else if (!path || path === "") {
+    yoast.alternates = { canonical: `${frontendUrl}` };
+  } else {
+    yoast.alternates = { canonical: `${frontendUrl}/${path}` };
+  }
+
+  const languages: { [key: string]: any } = {};
+  if (post.hreflang && post.hreflang.length > 0) {
+    languages["x-default"] = yoast.canonical || "/";
+    post.hreflang.forEach((locale: { code: string; href: string }) => {
+      languages[locale.code] = locale.href;
+    });
+  }
+
+  let yoastRobots = "";
+  if (yoast.robots) {
+    yoastRobots = Object.values(yoast.robots).join(", ");
+  }
+  const robots = String(blogPublic) === "0" ? "noindex, nofollow" : yoastRobots;
+
+  return {
+    title: yoast.title,
+    description: yoast.description,
+    robots,
+    metadataBase: yoast.metadataBase,
+    openGraph: {
+      locale: yoast.og_locale,
+      type: yoast.og_type,
+      title: yoast.og_title,
+      description: yoast.og_description,
+      url: apiUrlPattern ? yoast.og_url?.replace(apiUrlPattern, frontendUrl) : yoast.og_url,
+      siteName: yoast.og_site_name,
+      images: yoast.og_image?.map((image: any) => ({
+        url: image.url,
+        width: image.width,
+        height: image.height,
+        type: image.type,
+      })),
+      publishedTime: yoast.article_published_time,
+      modifiedTime: yoast.article_modified_time,
+    },
+    twitter: {
+      card: yoast.twitter_card,
+      creator: yoast.author,
+      images: yoast.og_image?.map((image: any) => image.url),
+    },
+    alternates: {
+      canonical: yoast.canonical || yoast.alternates?.canonical || "/",
+      languages,
+    },
+  };
+}

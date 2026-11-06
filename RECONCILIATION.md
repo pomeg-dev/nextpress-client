@@ -121,3 +121,44 @@ This is the brief for building `nextpress-client` v1. For every frontend `src/` 
 2. ~~**`image.tsx` dimension fallback.**~~ **RESOLVED:** keep `'auto'` (B/25). Images without explicit dimensions keep their aspect ratio instead of being forced into the 800×600 intrinsic box; the standalone-`<img>` branch now matches the figure branch.
 3. ~~**`BUTTON_STYLES`.**~~ **RESOLVED:** the generic `core/button` renders a plain WordPress anchor and makes no assumption about the style list. `BUTTON_STYLES`/`ButtonStyles` stay as an exported type/const consumers may use, and a design system that wants branded buttons overrides `core/button` in its registry (where its own style list lives). So the list is neither forced generic nor hardcoded into a core block.
 4. ~~**Sitemap cache defaults.**~~ **RESOLVED:** package default is the projects' `max-age=300, stale-while-revalidate=3600`, overridable via `config.sitemap`.
+
+## 6. v1 hardening (path to production, ~1 month)
+
+Post-extraction review (2026-11-06) against the pilot plus the other consumers. Every module is extracted and the pilot builds + renders; this section is the remaining work to make the package *shippable to a second, non-Mission client*. Evidence: route handlers are already 3–9 lines each (the factory model works), but the big app files, the config surface, and the publish path are untouched. Checked across **25** (Tailwind 3, 10-brand), **26** + **B** (Tailwind 4), and the brand-leakage grep of `src/` (clean — only de-branding comments remain).
+
+### 6a. Abstract the catch-all page (biggest noise cut) — DONE (pending full build verify)
+
+- [x] **`[[...slug]]/page.tsx` was 280/311/282 lines across 25/26/B, only ~60–80% shared** (62 differing lines 25↔26, 111 ↔ B). The `generateMetadata` yoast→`Metadata` mapping alone was ~120 near-identical lines. Shipped a `page` module mirroring the handler pattern (`src/page/`):
+  - [x] `nextpress.page.createCatchAllPage({ slots })` returns `{ Page, generateMetadata, generateStaticParams }`. Client-specific bits are slots: `renderTaxPage` (CategoryArchive), `comingSoonPath`, `skipSlugs`, `renderContent` (default renderer provided). `buildMetadata` (the yoast→`Metadata` map) is also exported standalone.
+  - [x] The factory owns the canonical / `metadataBase` / OG-url rewrites off `ctx.apiUrl` — removing the consumer's `process.env.NEXT_PUBLIC_API_URL` reads in page.tsx (nudges 6c). `frontendUrl` resolves `ctx.frontendUrl ?? settings.frontend_url`.
+  - [x] Stays within design rule 1: the consumer still owns the file and imports factories, and it is **opt-in**. Consumer `[[...slug]]/page.tsx`: ~280 → 15 lines.
+  - Adds `html-entities` as a package dependency (the yoast title decode).
+- [ ] **`layout.tsx`** (~110 lines, mostly shared) is abstractable the same way via `createRootLayout({ slots })`, but **lower priority** — most brand variation lives here (fonts, `CookieManager`).
+
+### 6b. Single client secret (decision #5 — needs WP-plugin coordination)
+
+- [ ] **Collapse `NEXTPRESS_PREVIEW_SECRET` + `REVALIDATE_SECRET` into one `NEXTPRESS_CLIENT_SECRET`.** Both are WP ⇄ frontend shared secrets on the same trust boundary. Preferred: the package derives per-purpose subkeys — `HMAC(secret, "preview/v1")`, `HMAC(secret, "revalidate/v1")` — for one env var with real cryptographic separation and independent versioning. Accept `createNextpress({ secret })` that splits internally, keeping explicit `previewSecret`/`revalidate.secret` as migration overrides. **Blocked on** the WP plugin deriving the same subkeys; start that conversation early. (Logging rule unchanged — never log the secret/header.)
+
+### 6c. Drop `NEXT_PUBLIC_FRONTEND_URL` (revisits decision #1)
+
+- [ ] **The frontend URL lives in three places:** the env var → `config.frontendUrl`; WordPress settings (`frontend_url` key, read by the consumer's `getFrontEndUrl` for canonical/yoast/schema); and the package (robots + sitemap-proxy). Vercel can't supply it — `VERCEL_URL` is the per-deploy host and `VERCEL_PROJECT_PRODUCTION_URL` is the `*.vercel.app` alias, **neither is the canonical custom domain**. WP already stores it as a single source of truth. Source `frontendUrl` from the settings the package already fetches, with `config.frontendUrl` as an optional override; delete the env var and the consumer's `getFrontEndUrl`. The new `page` module already does this fallback (`ctx.frontendUrl ?? settings.frontend_url`) — generalise it to robots/sitemap. Cost: robots/sitemap gain a settings-fetch dependency (they are already dynamic).
+
+### 6d. Tailwind 3 **and** 4 compile story (riskiest gap for other clients)
+
+- [ ] **25 is TW3** (10 per-brand JS configs + SCSS via `loadThemeStyles`); **26 + B are TW4** (`@import "tailwindcss"` / `@theme`). Future clients (e.g. appliancehero26) are TW4. The package must serve both.
+  - [ ] **Content scanning.** Core blocks emit utilities (`container py-8`, `flex flex-col`, `mt-4 not-italic`) that live in `node_modules`, which **TW4 does not scan by default** → core blocks render **silently unstyled** without `@source "../node_modules/@pomeg-dev/nextpress-client/..."` (TW4) or the path in `content[]` (TW3). Document both with copy-paste snippets in the install guide.
+  - [ ] **Custom classes vs design rule 7.** Core blocks hardcode `break-out` / `has-background` / `core-block` / `inner-content` — custom classes that "no CSS shipped" can't satisfy. Resolve by moving them to consumer-provided `className` props (keeps rule 7) rather than shipping a utilities file.
+  - `loadThemeStyles` is consumer-owned, so the package is already styling-agnostic — the work is two documented wiring recipes, not package code.
+
+### 6e. Prove a real published install (production blocker)
+
+- [ ] **`version: 0.0.0`, nothing published, and the consumer links via symlink** (`make link-client`), so the registry-install path — npm resolving `exports`/`files[]`, `"use client"` survival through transpile, peer-dep install — has **never run**. First GitHub Packages release + one consumer upgraded off the symlink is a must before calling v1 shippable.
+  - **Known symlink-dev gotcha (found 2026-11-06):** running `npm install` *inside the package* re-populates its own `node_modules/next` + `react`, and the consumer `next build` type-check then sees **two copies of `next`** (dual-`NextRequest`), failing on the generated route validators (`api/*/route.ts`). The runtime webpack compile is fine (Next dedupes react/next); only tsc sees two type trees. A real hoisted install has one copy and no such error. Until then, the symlinked-dev build needs the peer deps deduped to the consumer's copies.
+- [ ] **Make `playground/` the render canary.** It is currently empty; a rendering playground catches build breaks without needing a consumer (the project has twice hit "typecheck-green ≠ builds").
+
+### 6f. Dedup / noise (low effort)
+
+- [ ] **Audit consumer `utils/` against package exports** and delete copies (`getFrontEndUrl` → 6c; the package already exports `linkFilter`, `stripTrailingSlash`, `getBaseURL`, `getLastPath`, `slugify`, `getNavItems`, the `content.ts` template helpers).
+- [ ] **`gen-registry` as a `prebuild`/`predev` npm script** in the consumer so the generated registry can't drift.
+
+**Suggested order:** 6a (done) → 6b + 6c → 6d → 6e. 6f alongside.

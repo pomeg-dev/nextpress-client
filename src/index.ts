@@ -3,6 +3,7 @@ import { createData } from "./data";
 import { createBlocks } from "./blocks";
 import { createAnalyticsApi, type NextpressAnalytics } from "./analytics";
 import { createSeoApi, type NextpressSeo } from "./seo";
+import { createPage } from "./page";
 
 export type { NextpressConfig } from "./config";
 export * from "./types";
@@ -33,6 +34,14 @@ export { createAnalyticsApi, defaultGetPageType } from "./analytics";
 export type { NextpressAnalytics } from "./analytics";
 export { createSeoApi, createRobots } from "./seo";
 export type { NextpressSeo } from "./seo";
+export { buildMetadata } from "./page";
+export type {
+  NextpressPage,
+  CatchAllPage,
+  CatchAllPageOptions,
+  CatchAllPageProps,
+  CatchAllRenderArgs,
+} from "./page";
 export type {
   NextpressAnalyticsConfig,
   NextpressCacheWarmerConfig,
@@ -76,18 +85,22 @@ export function createNextpress(config: NextpressConfig) {
   const blocks = createBlocks(ctx);
   const analytics = createAnalyticsApi(ctx);
   const seo = createSeoApi(ctx);
+  const page = createPage(ctx, { data, blocks });
 
-  // Note: the server-only preview API is NOT on this instance — it pulls
-  // `node:crypto`, and the instance must stay importable from client components.
-  // Build it in a server-only module with
-  // `createPreviewServer(nextpress.config, nextpress.blocks.BlockParser)` from
-  // `@pomeg-dev/nextpress-client/preview-server`.
+  // Note: the server-only handlers and preview API are NOT on this instance —
+  // they pull `next/cache` / `next/headers` / `node:crypto`, and the instance
+  // must stay importable from client components (for data functions like
+  // `getPosts`). Wire them in server-only modules instead:
+  //   `createHandlers(nextpress.config)`         from `.../handlers`
+  //   `createPreviewServer(nextpress.config, …)` from `.../preview-server`
+  // `page` is client-safe (only `next/navigation`), so it stays on the instance.
   return {
     config: ctx,
     data,
     blocks,
     analytics,
     seo,
+    page,
   };
 }
 
