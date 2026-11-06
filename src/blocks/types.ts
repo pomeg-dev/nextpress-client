@@ -2,14 +2,17 @@ import type React from "react";
 import type { Block } from "../types";
 
 /**
- * The internal context the parser threads down through every block, including
- * inner blocks. A block component receives it as the `parser` prop and passes
- * it straight back to a nested `<BlockParser>` so recursion keeps the registry,
- * the API URL (for link rewriting) and the locale.
+ * The context the parser threads down through every block, including inner
+ * blocks. A block component receives it as the `parser` prop and passes it
+ * straight back to a nested `<BlockParser>` so recursion keeps the API URL (for
+ * link rewriting) and the locale.
+ *
+ * This object is passed as a prop to every resolved block component, including
+ * `"use client"` ones, so it must stay fully serializable: no functions. The
+ * block *registry* (a map of loader functions) is NOT part of it — it is held
+ * in the server-only registry store and read back by the parser at render time.
  */
 export interface ParserContext {
-  /** Merged block registry: core defaults with consumer entries layered over. */
-  registry: BlockRegistry;
   /** WordPress base URL, for rewriting CMS links to site-relative paths. */
   apiUrl: string;
   /** Polylang locale for this render, threaded to every block (design rule 9). */

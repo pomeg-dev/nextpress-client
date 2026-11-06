@@ -1,15 +1,8 @@
 import { resolveConfig, type NextpressConfig } from "./config";
 import { createData } from "./data";
-import { createHandlers } from "./handlers";
 import { createBlocks } from "./blocks";
 import { createAnalyticsApi, type NextpressAnalytics } from "./analytics";
 import { createSeoApi, type NextpressSeo } from "./seo";
-import {
-  createPreviewApi,
-  createPreviewSurfaces,
-  type PreviewApi,
-  type PreviewSurfaces,
-} from "./preview";
 
 export type { NextpressConfig } from "./config";
 export * from "./types";
@@ -21,9 +14,14 @@ export type {
   MenuItem,
   NextpressData,
 } from "./data";
-export { REVALIDATE_SECRET_HEADER } from "./handlers";
-export type { NextpressHandlers } from "./handlers";
-export { PREVIEW_FEATURE_VERSION } from "./preview";
+// Handlers ship from the `/handlers` subpath, not the root instance — they are
+// server-only (`next/cache`, `next/headers`) and the root is client-importable.
+// The secret header name is a plain string, safe to re-export from the root.
+export { REVALIDATE_SECRET_HEADER } from "./handlers/constants";
+// Preview is server-only (`node:crypto` in the token helpers). The render API
+// ships from the `/preview-server` subpath and the client pieces from `/preview`
+// — neither off the root instance, which must stay client-importable. Types are
+// erased at build, so re-exporting them from the root is safe.
 export type { PreviewApi, PreviewClaims, PreviewSurfaces } from "./preview";
 export {
   BASE_SETTINGS_KEYS,
@@ -75,32 +73,21 @@ export {
 export function createNextpress(config: NextpressConfig) {
   const ctx = resolveConfig(config);
   const data = createData(ctx);
-  const handlers = createHandlers(ctx);
   const blocks = createBlocks(ctx);
   const analytics = createAnalyticsApi(ctx);
   const seo = createSeoApi(ctx);
 
-  // Preview is built lazily: `createPreviewApi` throws when `previewSecret` is
-  // missing, so a consumer that never uses preview is not forced to configure it.
-  // The render surfaces bind to the merged-registry BlockParser so the consumer's
-  // preview routes stay pure wiring.
-  let preview: (PreviewApi & PreviewSurfaces) | undefined;
-
+  // Note: the server-only preview API is NOT on this instance — it pulls
+  // `node:crypto`, and the instance must stay importable from client components.
+  // Build it in a server-only module with
+  // `createPreviewServer(nextpress.config, nextpress.blocks.BlockParser)` from
+  // `@pomeg-dev/nextpress-client/preview-server`.
   return {
     config: ctx,
     data,
-    handlers,
     blocks,
     analytics,
     seo,
-    get preview(): PreviewApi & PreviewSurfaces {
-      if (!preview) {
-        const api = createPreviewApi(ctx);
-        const surfaces = createPreviewSurfaces(api, blocks.BlockParser);
-        preview = { ...api, ...surfaces };
-      }
-      return preview;
-    },
   };
 }
 

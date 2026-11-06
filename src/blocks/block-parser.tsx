@@ -8,6 +8,7 @@ import type {
   ParserContext,
 } from "./types";
 import { Fallback } from "./fallback";
+import { getActiveRegistry } from "./registry-store";
 
 /**
  * Registry-based block parser. Replaces the boilerplate's `fs` + `process.cwd()`
@@ -15,10 +16,13 @@ import { Fallback } from "./fallback";
  * through the merged registry the consumer passes as `config.blocks`, layered
  * over the package core defaults.
  *
- * The `parser` context (registry, API URL, locale) is threaded down to every
- * block and inner block. A block renders its children with
- * `<BlockParser blocks={innerBlocks} parser={parser} />`, so the registry and
- * locale reach arbitrarily deep nesting (design rule 9).
+ * The `parser` context (API URL, locale) is threaded down to every block and
+ * inner block. A block renders its children with
+ * `<BlockParser blocks={innerBlocks} parser={parser} />`, so the locale reaches
+ * arbitrarily deep nesting (design rule 9). The registry itself is held in the
+ * server-only registry store (see `registry-store.ts`), not on `parser`, since
+ * `parser` is serialized into every block component — including "use client"
+ * ones — and the registry holds loader functions that cannot cross that boundary.
  */
 
 /** Per-registry cache of resolved components, so each block loads once. */
@@ -98,9 +102,9 @@ export async function warmRegistry(
 export interface BlockParserProps {
   blocks?: Block[] | null;
   /**
-   * Parser context (registry, API URL, locale). The top-level parser from
-   * `createNextpress().blocks.BlockParser` supplies this; nested blocks forward
-   * the `parser` prop they receive.
+   * Parser context (API URL, locale) — serializable, safe to pass to client
+   * blocks. The top-level parser from `createNextpress().blocks.BlockParser`
+   * supplies this; nested blocks forward the `parser` prop they receive.
    */
   parser: ParserContext;
   /** Override the threaded locale for this subtree; defaults to `parser.language`. */
@@ -118,20 +122,31 @@ export function BlockParser({ blocks, parser, language }: BlockParserProps) {
   return (
     <>
       {blocks.map((block, index) => (
-        <BlockRenderer key={block.id ?? index} block={block} parser={ctx} />
+        <BlockRendererJSX key={block.id ?? index} block={block} parser={ctx} />
       ))}
     </>
   );
 }
 
-const BlockRenderer: React.FC<{ block: Block; parser: ParserContext }> = async ({
+// Async Server Component: resolves the block's component (a dynamic import) and
+// renders it. Typed as a plain async function rather than `React.FC`, whose
+// return type excludes `Promise` under @types/react 19 (async components aren't
+// `FC`). Used as `<BlockRenderer … />`; the function declaration hoists above
+// `BlockParser`.
+async function BlockRenderer({
   block,
   parser,
-}) => {
+}: {
+  block: Block;
+  parser: ParserContext;
+}): Promise<React.ReactElement | null> {
   const { blockName, innerBlocks } = block;
 
   if (blockName) {
-    const Component = await resolveComponent(blockName, parser.registry);
+    // The registry lives in the server-only store, not on `parser` — `parser`
+    // is serialized into every block component (including "use client" ones),
+    // and the registry holds loader functions that cannot cross that boundary.
+    const Component = await resolveComponent(blockName, getActiveRegistry());
     if (Component) {
       return <Component {...block} language={parser.language} parser={parser} />;
     }
@@ -149,4 +164,14 @@ const BlockRenderer: React.FC<{ block: Block; parser: ParserContext }> = async (
   }
 
   return null;
-};
+}
+
+// Async Server Components aren't assignable to the JSX element type in current
+// React typings (their return is a `Promise`) — under @types/react 18 and 19
+// alike. Alias through `FC` for the JSX call site; the RSC runtime awaits the
+// promise at render time. The async `BlockRenderer` above keeps its real
+// (Promise) signature for any direct callers.
+const BlockRendererJSX = BlockRenderer as unknown as React.FC<{
+  block: Block;
+  parser: ParserContext;
+}>;
