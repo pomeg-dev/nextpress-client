@@ -1,0 +1,159 @@
+# @pomeg-dev/nextpress-client
+
+Shared frontend library for Nextpress sites (headless WordPress + Next.js). It
+owns the WordPress data layer, the block parser and core blocks, preview, the
+route handlers (revalidate / draft / sitemap / proxies), i18n, analytics, SEO,
+and the catch-all page — so each project is wiring, not copied plumbing.
+
+Everything hangs off one call, `createNextpress(config)`. This guide is the
+consumer setup; the design rules live in `CLAUDE.md`.
+
+## Install
+
+`next`, `react`, `react-dom` are peer dependencies; `next-intl` and
+`@next/third-parties` are optional peers (locale + analytics). The package ships
+TypeScript source, so the consumer transpiles it:
+
+```js
+// next.config.js
+module.exports = {
+  transpilePackages: ["@pomeg-dev/nextpress-client"],
+};
+```
+
+## Configure — `src/nextpress.config.ts`
+
+```ts
+import { createNextpress } from "@pomeg-dev/nextpress-client";
+import { blocks } from "./blocks.registry.generated";
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not set");
+
+export const nextpress = createNextpress({
+  apiUrl,                                       // WordPress base URL (required)
+  previewSecret: process.env.NEXTPRESS_PREVIEW_SECRET,
+  revalidate: process.env.REVALIDATE_SECRET
+    ? { secret: process.env.REVALIDATE_SECRET }
+    : undefined,
+  blocks,                                       // generated registry (see below)
+  seo: { indexable: process.env.VERCEL_ENV === "production" },
+  // frontendUrl is optional — it defaults to the WordPress `frontend_url`
+  // setting. Set it only to override that (e.g. a different canonical domain).
+});
+
+// Ergonomic re-exports for call sites:
+export const { getPosts, getPostByPath, getSettings } = nextpress.data;
+export const BlockParser = nextpress.blocks.BlockParser;
+```
+
+`nextpress.config.ts` is imported by client components (for data functions), so
+server-only pieces are wired from dedicated subpaths instead — never off the
+root instance:
+
+```ts
+// src/nextpress.handlers.ts  (server-only; imported only by route files)
+import { createHandlers } from "@pomeg-dev/nextpress-client/handlers";
+import { nextpress } from "@/nextpress.config";
+// pass the data layer so the sitemap proxy can read the `frontend_url` setting
+export const handlers = createHandlers(nextpress.config, nextpress.data);
+
+// src/nextpress.preview.ts  (server-only; imported only by preview routes)
+import { createPreviewServer } from "@pomeg-dev/nextpress-client/preview-server";
+import { nextpress } from "@/nextpress.config";
+export const preview = createPreviewServer(nextpress.config, nextpress.blocks.BlockParser);
+```
+
+## Block registry
+
+Core blocks ship as defaults; theme blocks come from a generated registry:
+
+```bash
+node --experimental-strip-types \
+  node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.ts \
+  --themes-dir themes --import-prefix @themes \
+  --out src/blocks.registry.generated.ts
+```
+
+Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
+pass `blocks` to `createNextpress` (consumer entries override core defaults).
+
+## Tailwind — the one setup step that isn't obvious
+
+The core blocks emit **static** Tailwind utility classes (`container`, `py-8`,
+`flex flex-col md:flex-row`, `gap-4`, `items-*`, `mt-4`, `not-italic`, `h-full`,
+`w-full`, `absolute`, …). Those classes live in the package source, so your
+Tailwind build must **scan the package** or they won't be generated and the core
+blocks render unstyled. (Colours are applied via inline CSS variables, not
+dynamic `bg-*` classes, so no safelist is needed — just the scan.)
+
+### Tailwind 3
+
+```js
+// tailwind.config.js
+module.exports = {
+  content: [
+    "./src/**/*.{js,ts,jsx,tsx}",
+    "./ui/**/*.{js,ts,jsx,tsx}",
+    "./themes/**/*.{js,ts,jsx,tsx}",
+    // Generate the utilities the package's core blocks use:
+    "./node_modules/@pomeg-dev/nextpress-client/src/**/*.{js,ts,jsx,tsx}",
+  ],
+  // ...theme, plugins
+};
+```
+
+### Tailwind 4
+
+Tailwind 4 ignores `node_modules` during auto-detection, so add an explicit
+`@source` (path is relative to the CSS file):
+
+```css
+/* app/globals.css */
+@import "tailwindcss";
+
+/* Scan the package so core-block utilities are generated. */
+@source "../../node_modules/@pomeg-dev/nextpress-client/src";
+```
+
+### Classes you style yourself
+
+These are semantic hooks the package puts on core-block / page markup — not
+Tailwind utilities. Style them in your theme (your WordPress theme usually
+already does), or they're inert:
+
+| Class | Where |
+| :-- | :-- |
+| `core-block`, `group-block`, `has-text-color`, `has-background`, `break-out` | core blocks (group/columns) |
+| `inner-content` | core `quote` |
+| `wp-block-button`, `wp-block-button__link` | core `button` |
+| `content-sidebar`, `sidebar`, `no-sidebar` | the catch-all page layout |
+
+Colour values come from CSS variables (`var(--color-<name>)`, `var(--<card>)`),
+so define those custom properties in your theme.
+
+## Routes (one-liners)
+
+```ts
+// app/api/revalidate/route.ts
+import { handlers } from "@/nextpress.handlers";
+export const { GET } = handlers.revalidate();
+
+// app/robots.ts
+import { nextpress } from "@/nextpress.config";
+export default nextpress.seo.robots;
+
+// app/[[...slug]]/page.tsx — the whole catch-all as a factory
+import { nextpress } from "@/nextpress.config";
+import CategoryArchive from "@/ui/category-archive";
+
+const page = nextpress.page.createCatchAllPage({
+  renderTaxPage: ({ taxonomy, term }) => <CategoryArchive taxonomy={taxonomy} term={term} />,
+  // optional per-region overrides: renderBefore / renderMain / renderSidebar / renderAfter
+});
+export default page.Page;
+export const generateMetadata = page.generateMetadata;
+export const generateStaticParams = page.generateStaticParams;
+```
+
+See `RECONCILIATION.md` for module status and the v1-hardening checklist.

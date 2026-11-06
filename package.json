@@ -24,6 +24,7 @@
   "files": [
     "src",
     "bin",
+    "README.md",
     "handlers.ts",
     "preview.ts",
     "preview-server.ts",
