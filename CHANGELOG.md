@@ -1,5 +1,163 @@
 # @pomeg-dev/nextpress-client
 
+## 0.1.0
+
+### Minor Changes
+
+- 032abb4: Add a catch-all page factory so the consumer's `app/[[...slug]]/page.tsx` stops
+  being ~280 lines of near-identical boilerplate copied between projects.
+  
+  `nextpress.page.createCatchAllPage({ … })` returns `{ Page, generateMetadata,
+  generateStaticParams }`. It owns the shared logic — slug guards, settings fetch,
+  coming-soon redirect, taxonomy-page detection, post/draft resolution, Yoast
+  redirects, the 404 gate, JSON-LD schema URL rewriting, before/after/sidebar
+  template wrapping, and the full Yoast→`Metadata` mapping. The per-client bits are
+  slots: `renderTaxPage` (the brand archive component), `comingSoonPath`,
+  `skipSlugs` and `renderContent` (a sensible default is provided).
+  
+  - Mirrors the handler pattern: the consumer page file becomes ~15 lines of
+    wiring, and it is **opt-in** — a genuinely bespoke page keeps its own file
+    (design rule 1 holds; the consumer still owns `app/`).
+  - The canonical / `metadataBase` / OG-url rewrites now use `ctx.apiUrl`, so the
+    consumer no longer reads `process.env.NEXT_PUBLIC_API_URL` in its page file.
+    `frontendUrl` resolves `config.frontendUrl ?? settings.frontend_url`.
+  - `buildMetadata` is also exported standalone for consumers that only want the
+    Yoast mapping.
+  
+  Adds `html-entities` as a dependency (used to decode Yoast titles).
+- a652f58: Source the frontend URL from the WordPress `frontend_url` setting, so consumers
+  no longer need a dedicated `NEXT_PUBLIC_FRONTEND_URL` env var.
+  
+  `config.frontendUrl` is now an optional override; when it's unset the package
+  resolves the public site URL from the `frontend_url` setting (the single source
+  of truth a client can edit without a redeploy — Vercel never surfaces the
+  canonical custom domain). A shared `resolveFrontendUrl(config, getSettings?)`
+  helper does this at request time (the settings fetch is cached).
+  
+  - `createRobots` is now **async** (it may read the setting) — `robots.ts` keeps
+    its one-line `export default nextpress.seo.robots`, and Next supports an async
+    `robots` default export.
+  - `createSitemapProxyHandler` resolves the frontend URL per request instead of at
+    factory time.
+  - The data layer is threaded in: `createSeoApi(ctx, data)` (internal) and
+    `createHandlers(ctx, data?)`. Wire the sitemap fallback with
+    `createHandlers(nextpress.config, nextpress.data)`; without `data`,
+    `config.frontendUrl` is still required for the sitemap proxy.
+  - The page factory's canonical/OG rewrites already used the resolved URL; it now
+    strips a trailing slash on the settings value so canonicals don't become
+    `host//path`.
+- c566099: Initial pilot release. Amalgamates the three existing Nextpress frontends
+  (nextpress-boiler, mission2025, mission26) into one package so fixes land once.
+  
+  Everything hangs off a single `createNextpress(config)` entry point; the package
+  never reads `process.env` and ships no CSS. Modules:
+  
+  - **data** — WordPress data layer (posts, menus, settings, theme, user-flow, forms, taxonomies) as config-bound factories; outages no longer cache as 404s.
+  - **handlers** — one-line route factories: `revalidate` (header-secret auth), `sitemapProxy`, `draft`, `videoProxy`, `fileProxy`, `blocksSchema`, `previewHealth`.
+  - **preview** — stateless HMAC token API (no fallback secret), `PreviewWrapper`, the full-page `PreviewCanvas` + `renderPreviewBlocks` RSC render, and the `BlockPreviewPage` route.
+  - **i18n** — config-driven settings-key generation, `resolveLocalizedSetting`, and `LocaleProvider` (Polylang, `next-intl`).
+  - **blocks** — registry-based parser (no `fs`/`process.cwd()`), generic overridable core blocks, `warm()`, and `bin/gen-registry.ts`.
+  - **analytics** — `trackGA4Event`/`pageview` (no console noise), a config-driven `GTM` component, and configurable `getPageType`.
+  - **seo** — `robots` helper (canonical AI-bot policy as a default; indexability, disallows and sitemaps via config).
+  - **utils** — `url` (`linkFilter`), `compression`, `colors`, `slugify`, `validators`, `menus`, and content/template helpers.
+  
+  Pre-1.0: the config surface may still shift as further consumers (Altea,
+  mission-intl) onboard — breaking changes may arrive in a minor until 1.0.
+- 1674806: Support React 19 (alongside React 18). Verified against the mission2025 pilot
+  on `next@15.5` + `react@19.1`.
+  
+  - **Peer range widened** to `react`/`react-dom` `^18.2 || ^19`.
+  - **Async block renderer typed for React 19.** `BlockRenderer` (an async Server
+    Component) was typed as `React.FC`, whose return type excludes `Promise` under
+    `@types/react` 19. It is now a plain async function with an explicit
+    `Promise<ReactElement | null>` return; a thin `FC` alias is used at the JSX
+    call site, since async components still aren't assignable to the JSX element
+    type under either `@types/react` 18 or 19. No runtime change.
+  
+  React 19 resolves the RSC `react-server` condition mismatch that blocked the
+  pilot build under React 18: `react/jsx-runtime` has no `react-server` export
+  condition in 18.x, so the block parser's JSX crashed (`ReactCurrentOwner`) when
+  pulled into route-handler/metadata (`react-server`) bundles. React 19's
+  `jsx-runtime` is `react-server`-aware.
+- e6933d5: Support a single `NEXTPRESS_CLIENT_SECRET` in place of separate preview and
+  revalidate secrets (§6b). Pass it as `createNextpress({ secret })`; the package
+  derives an independent subkey per purpose with HMAC, so one env var keeps
+  cryptographic separation between preview-token signing and the revalidate
+  webhook — a leak at one use-site doesn't expose the other.
+  
+  - `previewKey = HMAC_SHA256(secret, "nextpress:preview:v1")` (raw bytes) signs /
+    verifies preview tokens; `revalidateToken = HMAC_SHA256(secret,
+    "nextpress:revalidate:v1")` (lowercase hex) is the `x-nextpress-revalidate-secret`
+    header value. The `:v1` labels let a purpose rotate without changing the base
+    secret. The WordPress `nextpress` plugin derives the identical values (verified
+    byte-for-byte against its PHP output).
+  - **Migration is gradual.** `previewSecret` and `revalidate.secret` still work as
+    legacy overrides and are accepted *alongside* `secret`: preview tokens verify
+    against the derived key or the legacy raw key, and the revalidate header matches
+    the derived token or the legacy secret. So a site can set both while the plugin
+    flips over, then drop the legacy ones.
+  - No fallback (design rule 3): if neither `secret` nor the legacy option is set,
+    preview and revalidate throw. The header comparison is constant-time.
+
+### Patch Changes
+
+- 0366e0b: Add a consumer setup guide (`README.md`), covering `createNextpress` wiring, the
+  server-only subpaths, the block registry, route one-liners, and — the part that
+  isn't obvious — the Tailwind setup.
+  
+  The core blocks emit static Tailwind utility classes that live in the package
+  source, so a consumer's Tailwind build must scan the package or those classes
+  aren't generated and the core blocks render unstyled. The guide documents both
+  recipes: a `content[]` entry for Tailwind 3 and an `@source` for Tailwind 4
+  (which ignores `node_modules` by default). No safelist is needed — the utilities
+  are literal in source and colours are applied via inline CSS variables, not
+  dynamic `bg-*` classes. It also lists the semantic hook classes the package emits
+  (`core-block`, `break-out`, `has-background`, `content-sidebar`, …) that a
+  consumer styles in its own theme.
+- b9f4dd9: Stop serializing the block registry into Client Component blocks. Surfaced by
+  rendering the mission2025 pilot in a browser: any `"use client"` theme block
+  (headers, footers) threw a 500 — "Functions cannot be passed directly to Client
+  Components unless you explicitly expose it by marking it with 'use server'".
+  
+  - **`ParserContext` no longer carries the registry.** It held the `BlockRegistry`
+    (a map of `import()` loader *functions*), and `BlockRenderer` passes the
+    `parser` context as a prop to every resolved block — including `"use client"`
+    ones. React cannot serialize those loader functions across the server/client
+    boundary. `ParserContext` is now `{ apiUrl, language }` only — fully
+    serializable.
+  - **The registry lives in a server-only store** (`src/blocks/registry-store.ts`).
+    `createBlocks` registers the merged registry once (it is a per-app constant),
+    and the parser reads it back with `getActiveRegistry()` at render time instead
+    of threading it through props.
+  
+  No change to the block component contract: core blocks and the fallback still
+  receive `parser` and forward it (they only read `parser.apiUrl`). No theme block
+  reads `parser`, so none is affected beyond the fix.
+- 21bf0bb: Keep server-only code off the root instance so the package is safe to import
+  from Client Components. Surfaced by the first real `next build` of the
+  mission2025 pilot (prior verification was typecheck-only).
+  
+  - **Handlers moved to `@pomeg-dev/nextpress-client/handlers`.** `createHandlers`
+    and the individual factories pull `next/cache` and `next/headers`, which Next
+    rejects anywhere in a client-reachable graph — including behind `await
+    import()`, since server-only enforcement traverses dynamic imports. They are
+    no longer on the `createNextpress()` instance. The client-safe
+    `REVALIDATE_SECRET_HEADER` constant moved to `src/handlers/constants.ts` and is
+    still re-exported from the root.
+  - **Server preview moved to `@pomeg-dev/nextpress-client/preview-server`** via
+    `createPreviewServer(ctx, BlockParser)`. The token helpers pull `node:crypto`;
+    the `preview` getter is off the root instance. Client preview pieces continue
+    to ship from `/preview`.
+  - **Version-safe `cache()`** (`src/data/cache.ts`). The data layer imported
+    `cache` unconditionally from `react`, which breaks on the declared `react
+    ^18.2` peer (no `cache` export). It now resolves `cache` at runtime via a
+    variable key (real `cache()` when present, identity otherwise); a static
+    `React.cache` member expression trips webpack's named-export analysis under
+    18.2.
+  - **Subpath entry files added to `files[]`.** `preview.ts`, `analytics.ts` and
+    `i18n.ts` (and the new `handlers.ts`, `preview-server.ts`) were missing from
+    the published `files` array, so their subpaths would 404 in the npm tarball.
+
 <!-- Changesets prepends generated per-version sections above this line on `changeset version`. -->
 
 ## Pilot extraction — detailed notes
