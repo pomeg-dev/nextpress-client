@@ -1,5 +1,39 @@
 # @pomeg-dev/nextpress-client
 
+## 0.1.2
+
+### Patch Changes
+
+- 3a63716: Degrade gracefully when no frontend URL resolves, instead of failing the request.
+  When `config.frontendUrl` is unset and the WordPress `frontend_url` setting is
+  empty (common on a local or staging WordPress), the package previously threw:
+  
+  - **Sitemap proxy** returned a 500. It now rewrites sitemap URLs to the request's
+    own origin, which is the host the sitemap is being served from.
+  - **`seo.robots`** threw when indexable, so `robots.txt` failed. It now serves the
+    rules without the `Sitemap:` lines.
+  - **Catch-all page** already rendered relative canonical / `og:url` /
+    `metadataBase`; it now says so.
+  
+  Each case logs one `console.warn` per process naming the fix: set `frontend_url`
+  in WordPress. Found by the mission2025 render-parity check, whose local Docker
+  WordPress has no `frontend_url` set. (Consumers that set
+  `compiler.removeConsole` in production won't see the warning; use
+  `removeConsole: { exclude: ["error", "warn"] }` to keep it.)
+- da547dc: Ship `gen-registry` as a runnable JS bin (`bin/gen-registry.mjs`) instead of a
+  `.ts` that needs type-stripping. On a real install the bin lives under
+  `node_modules`, and Node's `--experimental-strip-types` refuses `.ts` files there
+  (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`), so the previous
+  `node --experimental-strip-types …/gen-registry.ts` invocation failed in the
+  prebuild hook — it only worked while the package was symlinked (resolving the
+  file outside `node_modules`).
+  
+  Caught by migrating the mission2025 pilot off the symlink onto the published
+  package. The bin is now plain ESM (JSDoc-typed), run with
+  `node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs …` — no flag,
+  no build step, same behaviour and output. Consumers must update their
+  `gen:registry` script to the `.mjs` path (README updated).
+
 ## 0.1.1
 
 ### Patch Changes
