@@ -1,6 +1,6 @@
 {
   "name": "@pomeg-dev/nextpress-client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared frontend library for Nextpress (headless WordPress + Next.js) sites.",
   "license": "UNLICENSED",
   "type": "module",
