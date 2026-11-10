@@ -6,16 +6,21 @@
 # and `next build` each broke in ways tsc could not see. This runs all three:
 #
 #   1. `npm pack` the package, exactly as it would publish;
-#   2. install that tarball into playground/ (not a symlink);
+#   2. copy playground/ to a directory outside this repo and install that
+#      tarball into it (not a symlink). Outside, because inside the repo Node
+#      and TypeScript resolve anything missing from the repo's own
+#      node_modules, which hides a missing dependency (it hid @types/pako);
 #   3. gen-registry, then `next build` and `next start` against the fixture
 #      WordPress in playground/fixture-server.mjs;
 #   4. curl the routes and assert on status and rendered content.
 #
 # Usage (repo root): npm run playground
+# PLAYGROUND_DIR sets the build directory (default: $TMPDIR/nextpress-playground).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-pg="$root/playground"
+tmp="${TMPDIR:-/tmp}"
+pg="${PLAYGROUND_DIR:-${tmp%/}/nextpress-playground}"
 fixture_port="${FIXTURE_PORT:-4010}"
 app_port="${PLAYGROUND_PORT:-4011}"
 api_url="http://127.0.0.1:$fixture_port"
@@ -43,6 +48,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+step "Copy playground to $pg"
+mkdir -p "$pg"
+# Keep node_modules between runs (npm ci below reinstalls it anyway).
+rsync -a --delete --exclude node_modules --exclude .next --exclude .pack "$root/playground/" "$pg/"
+
 step "Pack the package"
 rm -rf "$pg/.pack"
 mkdir -p "$pg/.pack"
@@ -52,7 +62,7 @@ echo "$(basename "$tarball")"
 
 step "Install playground deps and the packed tarball"
 cd "$pg"
-if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+npm ci --no-audit --no-fund
 npm install --no-save --no-audit --no-fund "$tarball"
 
 step "Generate the block registry"
