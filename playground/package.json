@@ -1,0 +1,24 @@
+{
+  "name": "nextpress-playground",
+  "private": true,
+  "description": "Minimal consumer that installs the packed package and builds against fixture WordPress responses. Run from the repo root with `npm run playground`.",
+  "scripts": {
+    "gen:registry": "node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs --themes-dir themes --import-prefix @themes --out src/blocks.registry.generated.ts",
+    "fixtures": "node fixture-server.mjs",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@next/third-parties": "^15.5.0",
+    "next": "^15.5.24",
+    "next-intl": "^4.3.5",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.6.2"
+  }
+}

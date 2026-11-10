@@ -17,3 +17,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+
+  # Pack the package, install the tarball into playground/ and build and
+  # smoke-test a real Next.js consumer against fixture WordPress responses.
+  # Catches what typecheck can't: missing files in the tarball, bins that fail
+  # under node_modules, and build or render errors.
+  playground:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playground/package-lock.json
+      - run: npm run playground

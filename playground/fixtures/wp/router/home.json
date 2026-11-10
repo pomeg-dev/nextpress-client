@@ -1,0 +1,64 @@
+{
+  "id": 1,
+  "slug": { "slug": "home", "full_path": "/" },
+  "type": { "id": "page", "name": "Page", "slug": "" },
+  "status": "publish",
+  "title": "Home",
+  "path": "/",
+  "is_homepage": true,
+  "template": null,
+  "acf_data": {},
+  "content": [
+    {
+      "id": "block-heading",
+      "blockName": "core/heading",
+      "innerHTML": "<h1 class=\"wp-block-heading\">Playground home</h1>",
+      "innerBlocks": [],
+      "data": {}
+    },
+    {
+      "id": "block-paragraph",
+      "blockName": "core/paragraph",
+      "innerHTML": "<p>Core paragraph with a <a href=\"http://127.0.0.1:4010/about/\">CMS link</a>.</p>",
+      "innerBlocks": [],
+      "data": {}
+    },
+    {
+      "id": "block-hello",
+      "blockName": "acf/demo--hello",
+      "innerHTML": "",
+      "innerBlocks": [
+        {
+          "id": "block-hello-inner",
+          "blockName": "core/paragraph",
+          "innerHTML": "<p>Inner block rendered by the theme block.</p>",
+          "innerBlocks": [],
+          "data": {}
+        }
+      ],
+      "data": { "greeting": "Hello from the demo theme block" }
+    },
+    {
+      "id": "block-unknown",
+      "blockName": "acf/not-registered",
+      "innerHTML": "<div class=\"fallback\">Fallback rendered unknown block HTML</div>",
+      "innerBlocks": [],
+      "data": {}
+    }
+  ],
+  "yoastHeadJSON": {
+    "title": "Home - Nextpress Playground",
+    "description": "Playground home page.",
+    "robots": { "index": "index", "follow": "follow" },
+    "canonical": "http://127.0.0.1:4010/",
+    "og_locale": "en_US",
+    "og_type": "website",
+    "og_title": "Home",
+    "og_url": "http://127.0.0.1:4010/",
+    "og_site_name": "Nextpress Playground",
+    "schema": {
+      "@context": "https://schema.org",
+      "@graph": [{ "@type": "WebPage", "@id": "http://127.0.0.1:4010/", "url": "http://127.0.0.1:4010/" }]
+    }
+  }
+}

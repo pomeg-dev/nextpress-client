@@ -1,0 +1,10 @@
+{
+  "blogname": "Nextpress Playground",
+  "blog_public": "1",
+  "frontend_url": "https://playground.example",
+  "page_for_posts_slug": false,
+  "before_content": false,
+  "after_content": false,
+  "enable_coming_soon": false,
+  "google_tag_manager_id": ""
+}

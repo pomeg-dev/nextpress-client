@@ -1,0 +1,33 @@
+{
+  "id": 2,
+  "slug": { "slug": "about", "full_path": "/about/" },
+  "type": { "id": "page", "name": "Page", "slug": "" },
+  "status": "publish",
+  "title": "About",
+  "path": "/about/",
+  "is_homepage": false,
+  "template": null,
+  "acf_data": {},
+  "content": [
+    {
+      "id": "block-group",
+      "blockName": "core/group",
+      "innerHTML": "<div class=\"wp-block-group\"></div>",
+      "innerBlocks": [
+        {
+          "id": "block-group-paragraph",
+          "blockName": "core/paragraph",
+          "innerHTML": "<p>About page inside a core group.</p>",
+          "innerBlocks": [],
+          "data": {}
+        }
+      ],
+      "data": {}
+    }
+  ],
+  "yoastHeadJSON": {
+    "title": "About - Nextpress Playground",
+    "canonical": "http://127.0.0.1:4010/about/",
+    "og_url": "http://127.0.0.1:4010/about/"
+  }
+}

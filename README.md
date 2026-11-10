@@ -206,4 +206,14 @@ export const generateMetadata = page.generateMetadata;
 export const generateStaticParams = page.generateStaticParams;
 ```
 
+## Developing this package
+
+`npm run typecheck` is not enough: the tarball contents, a real `node_modules` install and `next build` have each broken while tsc passed. Before opening a PR, run:
+
+```bash
+npm run playground
+```
+
+It packs the package, copies `playground/` (a minimal consumer) outside the repo so nothing resolves from this repo's `node_modules`, installs the tarball into it, builds it against fixture WordPress responses (`playground/fixtures/wp`) and smoke-tests the routes. CI runs the same check on every PR. When you add a feature that changes what a page renders, add a fixture and an assertion in `scripts/playground-check.sh`.
+
 See `RECONCILIATION.md` for module status and the v1-hardening checklist.
