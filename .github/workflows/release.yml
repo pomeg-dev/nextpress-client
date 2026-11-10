@@ -33,10 +33,22 @@ jobs:
       # merged and no changesets remain, it runs `npm run release`
       # (`changeset publish`) to publish to GitHub Packages.
       - name: Create release PR or publish
+        id: changesets
         uses: changesets/action@v1
         with:
           version: npm run version
           publish: npm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # changesets/action can't parse the changesets v3 CLI output, so it never
+      # sees the publish and pushes no tag or GitHub Release. Once no changesets
+      # remain, tag and release the published version here. A no-op when that
+      # version is already tagged.
+      - name: Tag and release
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: bash scripts/tag-release.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

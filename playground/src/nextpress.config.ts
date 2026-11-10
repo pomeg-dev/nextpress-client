@@ -1,0 +1,23 @@
+import { createNextpress } from "@pomeg-dev/nextpress-client";
+import { blocks } from "./blocks.registry.generated";
+
+// Wired the way a real consumer wires it: values from env, nothing hardcoded.
+// The check script sets these to point at the fixture WordPress server.
+const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+if (!apiUrl) {
+  throw new Error("NEXT_PUBLIC_API_URL is not set");
+}
+
+export const nextpress = createNextpress({
+  apiUrl,
+  // frontendUrl comes from the fixture `frontend_url` setting.
+  secret: process.env.NEXTPRESS_CLIENT_SECRET,
+  blocks,
+  cacheWarmer: { blocks: ["core/paragraph", "core/heading", "acf/demo--hello"] },
+  seo: {
+    indexable: true,
+    sitemaps: ["sitemap.xml", "page-sitemap.xml"],
+  },
+});
+
+export const { getSettings } = nextpress.data;

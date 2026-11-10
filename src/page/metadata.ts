@@ -77,7 +77,9 @@ export function buildMetadata(args: {
     metadataBase: yoast.metadataBase,
     openGraph: {
       locale: yoast.og_locale,
-      type: yoast.og_type,
+      // Next validates `type` whenever the key is present and throws on
+      // `undefined` (a 500 in production), so omit it when Yoast sends none.
+      ...(yoast.og_type ? { type: yoast.og_type } : {}),
       title: yoast.og_title,
       description: yoast.og_description,
       url: apiUrlPattern ? yoast.og_url?.replace(apiUrlPattern, frontendUrl) : yoast.og_url,
