@@ -1,5 +1,20 @@
 # @pomeg-dev/nextpress-client
 
+## 0.1.3
+
+### Patch Changes
+
+- e4952b8: Don't 500 a page whose Yoast data has no `og_type`. `buildMetadata` always set
+  `openGraph.type`, and Next throws `Invalid OpenGraph type: undefined` when the
+  key is present but empty, so the page failed in production. The key is now
+  omitted when Yoast doesn't send one. Found by the new playground render canary.
+- 4f46f9f: Ship `@types/pako` as a dependency. The package ships TypeScript source, and
+  `src/utils/compression.ts` imports `pako`, so a consumer's `next build`
+  type-check needs its types. They were a devDependency, so a consumer that
+  didn't happen to install `@types/pako` itself failed to build with
+  `Could not find a declaration file for module 'pako'`. Found by the playground
+  canary's first CI run (the pilot installs `@types/pako`, which masked it).
+
 ## 0.1.2
 
 ### Patch Changes
