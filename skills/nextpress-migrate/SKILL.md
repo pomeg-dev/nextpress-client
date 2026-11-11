@@ -71,12 +71,20 @@ to bisect.
    that has no row. Those files are either site-owned or a package gap. Decide
    which before deleting anything.
 3. Run the fix diff described under "Never lose a fix" and list the results.
-4. Take the baseline:
-   - `npm run build` on the untouched branch, to confirm it passes.
-   - Save the rendered HTML for a handful of representative pages (home, a
-     standard page, a post, an archive or taxonomy page if any, the 404) plus
-     `/robots.txt` and `/sitemap.xml`, so you can compare after. Live or a local
-     `next start` both work. Note which.
+4. Take the baseline. Do it now, before changing anything: on mission26, four
+   of six package gaps showed up only in an HTML diff or a bundle-size table.
+   Typecheck, build and the package playground were all green.
+   - `npm run build` on the untouched branch, to confirm it passes. Record
+     "First Load JS shared by all" from its output.
+   - Run `next start` against a local WordPress, and save the rendered HTML for
+     the representative pages: home, a standard page, a post that uses
+     post-aware blocks (hero, related posts), an archive or taxonomy page if
+     any, a page per locale on a multi-language site, and the 404. Also save
+     `/robots.txt` and `/sitemap.xml` plus one child sitemap.
+   - Write a small script that fetches the same URLs from the migrated build and
+     diffs them against the baseline, after normalising away inline scripts (the
+     RSC payload), hashed `/_next/static` names and cache-busting query strings.
+     Reuse it after every module in Phase 3, not just at the end.
 
 Show the user the inventory and the fix list before continuing. This is the one
 checkpoint worth pausing on, because it decides what lands in the package
@@ -114,7 +122,9 @@ Each later step depends on the earlier ones. For each module:
 1. Delete the copied file(s).
 2. Repoint imports with `grep -rn "<old path>" src ui themes`. Theme blocks and
    `ui/` components import utils too; the pilot touched ~40 of them.
-3. Run `npx tsc --noEmit` (or the site's typecheck) before moving on.
+3. Run `npx tsc --noEmit` (or the site's typecheck), then build and run the
+   baseline diff script before moving on. A gap found right after the module
+   that caused it is easy to place; found at the end, it isn't.
 
 The catch-all page becomes `nextpress.page.createCatchAllPage({ ... })`. Map the
 site's variations onto slots (`renderTaxPage`, `renderBefore`, `renderMain`,
