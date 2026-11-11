@@ -12,8 +12,8 @@
     "./preview-server": "./preview-server.ts",
     "./analytics": "./analytics.ts",
     "./i18n": "./i18n.ts",
-    "./types": "./src/types.ts",
-    "./config": "./src/config.ts",
+    "./types": "./types.ts",
+    "./config": "./config.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -33,6 +33,8 @@
     "preview-server.ts",
     "analytics.ts",
     "i18n.ts",
+    "config.ts",
+    "types.ts",
     "CHANGELOG.md"
   ],
   "scripts": {

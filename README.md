@@ -23,10 +23,12 @@ module.exports = {
 
 The package is published to **GitHub Packages** under the `@pomeg-dev` scope.
 Point that scope at the GitHub registry and authenticate with a token that has
-`read:packages`:
+`read:packages`. Put the `.npmrc` next to the `package.json` you install from:
+in a Nextpress site that's `frontend/`, not the repo root (npm and Vercel's Root
+Directory both run from `frontend/`, so a root `.npmrc` is never read):
 
 ```ini
-# .npmrc (consumer repo root)
+# frontend/.npmrc
 @pomeg-dev:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
