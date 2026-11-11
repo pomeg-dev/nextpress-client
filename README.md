@@ -57,17 +57,8 @@ export const nextpress = createNextpress({
   // One secret, shared with the WordPress `nextpress` plugin. The package
   // derives an independent HMAC subkey per purpose (preview-token signing and
   // the revalidate webhook), so a single env var keeps them cryptographically
-  // separate. No fallback — if no secret below is set, preview and revalidate
-  // throw at startup.
+  // separate. No fallback — if it isn't set, preview and revalidate throw.
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
-
-  // Legacy secrets — accepted ALONGSIDE `secret` during migration, so a token
-  // minted by either the old or the new plugin still verifies. Drop these once
-  // the plugin is on the unified secret.
-  previewSecret: process.env.NEXTPRESS_PREVIEW_SECRET,
-  revalidate: process.env.REVALIDATE_SECRET
-    ? { secret: process.env.REVALIDATE_SECRET }
-    : undefined,
 
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
@@ -122,14 +113,17 @@ the identical values, so the two sides interoperate without sharing a raw key pe
 feature. There is **no fallback**: if no secret is configured, preview and
 revalidate throw.
 
-Migrating from the old split secrets:
+The WordPress side needs a `nextpress` plugin version that sends the
+`x-nextpress-revalidate-secret` header. Revalidate is authenticated now (a shared
+secret in a header, never the query string), and older plugins sent no secret at
+all, so until the plugin is updated every revalidate request gets a 401.
 
-- The legacy `previewSecret` and `revalidate.secret` are accepted *alongside*
-  `secret`, so you can set all of them while the plugin flips over, then delete
-  the legacy ones.
-- The plugin must send the derived revalidate header **before** a site relies on
-  it — revalidate is authenticated now (a shared secret in a header, never the
-  query string), so an unauthenticated webhook no longer busts the cache.
+**Sites that already use the split secrets.** The older
+`NEXTPRESS_PREVIEW_SECRET` (preview) and `REVALIDATE_SECRET` /
+WordPress's `NEXTPRESS_REVALIDATE_SECRET` (revalidate) still work: pass them as
+`previewSecret` and `revalidate: { secret }`. They're accepted *alongside*
+`secret`, so you can set all of them while you switch over, then delete the
+old ones. A new site doesn't need them.
 
 ## Block registry
 
