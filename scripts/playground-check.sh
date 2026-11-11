@@ -119,9 +119,11 @@ check() {
   echo "ok   $path ($got)"
 }
 
-# check_absent <path> <substring>: the page must not contain it.
+# check_absent <path> <substring>: the page's markup must not contain it.
+# Inline scripts are ignored: they carry the RSC payload, where client blocks'
+# props (e.g. `data.current_post`) legitimately hold raw WordPress values.
 check_absent() {
-  curl -s -o "$body" "$app_url$1"
+  curl -s "$app_url$1" | perl -0pe 's/<script\b.*?<\/script>//gs' > "$body"
   if grep -qF -- "$2" "$body"; then
     echo "FAIL $1: should not contain \"$2\""
     failures=$((failures + 1))
@@ -160,6 +162,19 @@ if grep -rqF -e "Current post: " -e "Quote override: " "$pg/.next/static"; then
   failures=$((failures + 1))
 else
   echo "ok   client bundle has no theme-block or override code"
+fi
+# "use client" theme blocks do ship, but with the routes that render them. If a
+# non-rendering entry (root layout, robots, icon) reaches the registry, Next puts
+# them in a chunk every route loads: the layout's, or main-app's.
+if grep -lF "slider-dependency-marker" "$pg"/.next/static/chunks/app/layout-*.js \
+  "$pg"/.next/static/chunks/main-app-*.js >/dev/null 2>&1; then
+  echo "FAIL a client theme block's dependency is in a chunk every route loads"
+  failures=$((failures + 1))
+elif ! grep -rqF "slider-dependency-marker" "$pg/.next/static"; then
+  echo "FAIL the client theme block's dependency is missing from the client bundle"
+  failures=$((failures + 1))
+else
+  echo "ok   client theme block ships with its route, not the root layout"
 fi
 # trailingSlash: false strips the slash from canonical, og:url and hreflang;
 # Polylang translations become hreflang alternates; wrapContent wraps the body;

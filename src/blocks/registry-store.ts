@@ -19,9 +19,28 @@ import type { BlockRegistry } from "./types";
  * configuration; render blocks through a single `nextpress.blocks.BlockParser`.)
  */
 let activeRegistry: BlockRegistry | null = null;
+let hasSiteBlocks = false;
+let warnedNoSiteBlocks = false;
 
-export function setActiveRegistry(registry: BlockRegistry): void {
+/** `siteBlocks`: the registry includes the site's own blocks, not just core. */
+export function setActiveRegistry(registry: BlockRegistry, siteBlocks = false): void {
   activeRegistry = registry;
+  hasSiteBlocks = hasSiteBlocks || siteBlocks;
+}
+
+/**
+ * Warn once when a theme block is rendered but no site registry was ever
+ * registered: the route forgot to import `src/nextpress.blocks.ts`, so theme
+ * blocks would silently render through the fallback.
+ */
+export function warnIfNoSiteBlocks(blockName: string): void {
+  if (hasSiteBlocks || warnedNoSiteBlocks || !blockName.startsWith("acf/")) return;
+  warnedNoSiteBlocks = true;
+  console.warn(
+    `[nextpress] "${blockName}" rendered with no site block registry. Import the ` +
+      "module that calls `nextpress.blocks.register(blocks)` (src/nextpress.blocks.ts) " +
+      "in this route; theme blocks fall back until it is registered."
+  );
 }
 
 export function getActiveRegistry(): BlockRegistry {

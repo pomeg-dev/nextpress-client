@@ -47,7 +47,6 @@ type error at build time that a real hoisted install does not have.
 
 ```ts
 import { createNextpress } from "@pomeg-dev/nextpress-client";
-import { blocks } from "./blocks.registry.generated";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not set");
@@ -70,7 +69,6 @@ export const nextpress = createNextpress({
     ? { secret: process.env.REVALIDATE_SECRET }
     : undefined,
 
-  blocks,                                       // generated registry (see below)
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
   // setting. Set it only to override that (e.g. a different canonical domain).
@@ -79,7 +77,6 @@ export const nextpress = createNextpress({
 
 // Ergonomic re-exports for call sites:
 export const { getPosts, getPostByPath, getSettings } = nextpress.data;
-export const BlockParser = nextpress.blocks.BlockParser;
 ```
 
 `nextpress.config.ts` is imported by client components (for data functions), so
@@ -93,11 +90,27 @@ import { nextpress } from "@/nextpress.config";
 // pass the data layer so the sitemap proxy can read the `frontend_url` setting
 export const handlers = createHandlers(nextpress.config, nextpress.data);
 
+// src/nextpress.blocks.ts  (server-only; imported only by modules that render blocks)
+import { nextpress } from "@/nextpress.config";
+import { blocks } from "./blocks.registry.generated";
+export const { BlockParser, BlockRenderer } = nextpress.blocks.register(blocks);
+
 // src/nextpress.preview.ts  (server-only; imported only by preview routes)
 import { createPreviewServer } from "@pomeg-dev/nextpress-client/preview-server";
 import { nextpress } from "@/nextpress.config";
-export const preview = createPreviewServer(nextpress.config, nextpress.blocks.BlockParser);
+import { BlockParser } from "@/nextpress.blocks";
+export const preview = createPreviewServer(nextpress.config, BlockParser);
 ```
+
+**Why blocks get their own file.** `"use client"` theme blocks have to ship to
+the browser, but Next attaches them to every route whose server code reaches the
+registry. The root layout, `robots.ts` and `icon.tsx` all import
+`nextpress.config.ts`, so a registry passed to `createNextpress({ blocks })`
+would put every client block, and its dependencies, in a chunk every page loads
+(Mission 2026: 103 kB to 287 kB First Load JS). Import `nextpress.blocks.ts`
+only where blocks render: the catch-all page, `not-found.tsx`, and the preview
+binding. A route that renders theme blocks without it logs a warning, and the
+blocks fall back. `config.blocks` still works but is deprecated.
 
 ## Secrets
 
@@ -129,27 +142,22 @@ node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs \
 ```
 
 Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
-pass `blocks` to `createNextpress` (consumer entries override core defaults).
-
-The generated registry is **empty in the browser build**. It's wrapped in
-`typeof window === "undefined"`, which Next replaces at build time. Client
-components import `nextpress.config` for data functions like `getPosts`. Without
-the guard, that import would also compile every server-component block, and its
-dependencies, into the browser bundle.
-
-To override a core block by hand, guard it the same way, in the file where you
-write the `import()`. The bundler includes a module because of the `import()` in
-your source, so a guard anywhere else is too late:
+register it in `src/nextpress.blocks.ts` (see above). Site entries override the
+core defaults, so a hand-written core-block override goes in the same call:
 
 ```ts
-// src/nextpress.config.ts
-blocks: {
+// src/nextpress.blocks.ts
+export const { BlockParser, BlockRenderer } = nextpress.blocks.register({
   ...blocks,
-  ...(typeof window === "undefined"
-    ? { "core/button": () => import("@ui/wordpress/blocks/button") }
-    : {}),
-},
+  "core/button": () => import("@ui/wordpress/blocks/button"),
+});
 ```
+
+The generated registry is also wrapped in `typeof window === "undefined"` (Next
+replaces it at build time), so it's empty in the browser build. That matters
+only for a site still passing `config.blocks`, where a client component that
+imports `nextpress.config` would otherwise compile server-component blocks into
+the browser bundle.
 
 ## Tailwind — the one setup step that isn't obvious
 
@@ -218,6 +226,7 @@ export default nextpress.seo.robots;
 
 // app/[[...slug]]/page.tsx — the whole catch-all as a factory
 import { nextpress } from "@/nextpress.config";
+import "@/nextpress.blocks"; // registers the site's blocks for this route
 import CategoryArchive from "@/ui/category-archive";
 
 const page = nextpress.page.createCatchAllPage({
