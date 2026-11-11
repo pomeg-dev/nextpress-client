@@ -73,6 +73,10 @@ Each of these cost time on the pilot. Check them before you deploy.
   site's theme. If core blocks look wrong after the swap, check that the old
   copies didn't add classes the theme relies on. If they did, that's a package
   gap.
+- **`justify-*` on columns in a render diff.** From 0.4.0, `core/columns`
+  applies `data.justifyContent`, which older code silently dropped. If editors
+  set it, those columns gain `justify-between` etc. That's intended, not a
+  regression.
 
 ## Revalidate and preview
 
