@@ -275,6 +275,9 @@ Re-exporting `useLocaleContext` and `LocaleContext` keeps existing `./providers`
 | the site's own vars | e.g. theme or Figma selection, API keys used by brand components |
 
 Drop `NEXT_PUBLIC_FRONTEND_URL`: the package reads the WordPress `frontend_url`
-setting instead. Don't carry over `NEXTPRESS_PREVIEW_SECRET` or
-`REVALIDATE_SECRET` either: the one secret replaces both. (They still work if a
-site has them; see the package README, "Secrets".) Set Vercel's Root Directory to `frontend`.
+setting instead. Once the site's WordPress runs the `nextpress` plugin version that reads
+`NEXTPRESS_CLIENT_SECRET`, don't carry over `NEXTPRESS_PREVIEW_SECRET` or
+`REVALIDATE_SECRET`: the one secret replaces both. Until then, keep
+`NEXTPRESS_PREVIEW_SECRET` (passed as `previewSecret`), because the older
+plugin signs preview tokens with it. Check which plugin version the site runs
+before dropping it. (See the package README, "Secrets".) Set Vercel's Root Directory to `frontend`.

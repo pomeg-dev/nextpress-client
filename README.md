@@ -113,10 +113,13 @@ the identical values, so the two sides interoperate without sharing a raw key pe
 feature. There is **no fallback**: if no secret is configured, preview and
 revalidate throw.
 
-The WordPress side needs a `nextpress` plugin version that sends the
-`x-nextpress-revalidate-secret` header. Revalidate is authenticated now (a shared
-secret in a header, never the query string), and older plugins sent no secret at
-all, so until the plugin is updated every revalidate request gets a 401.
+This needs a `nextpress` plugin version that reads `NEXTPRESS_CLIENT_SECRET`
+and sends the `x-nextpress-revalidate-secret` header. Revalidate is
+authenticated now (a shared secret in a header, never the query string), and
+older plugins sent no secret at all, so on an older plugin every revalidate
+request gets a 401. An older plugin also signs preview tokens with
+`NEXTPRESS_PREVIEW_SECRET`, so keep that one (as `previewSecret`) until the
+plugin is updated, or preview stops working.
 
 **Sites that already use the split secrets.** The older
 `NEXTPRESS_PREVIEW_SECRET` (preview) and `REVALIDATE_SECRET` /
