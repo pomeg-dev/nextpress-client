@@ -134,7 +134,10 @@ export const { BlockParser, BlockRenderer } = nextpress.blocks.register({
   // "core/button": () => import("@ui/wordpress/blocks/button"),
 });
 
-// Optional: pre-load the blocks in config.cacheWarmer.
+// Optional: pre-load the blocks in config.cacheWarmer. Here, at module scope,
+// after register(): never from layout.tsx. Even a dynamic
+// import("@/nextpress.blocks") in the layout puts the registry back in the
+// layout's graph, and every page ships every client block again.
 if (process.env.NODE_ENV === "production") nextpress.blocks.warm().catch(console.warn);
 ```
 
@@ -275,9 +278,11 @@ Re-exporting `useLocaleContext` and `LocaleContext` keeps existing `./providers`
 | the site's own vars | e.g. theme or Figma selection, API keys used by brand components |
 
 Drop `NEXT_PUBLIC_FRONTEND_URL`: the package reads the WordPress `frontend_url`
-setting instead. Once the site's WordPress runs the `nextpress` plugin version that reads
-`NEXTPRESS_CLIENT_SECRET`, don't carry over `NEXTPRESS_PREVIEW_SECRET` or
-`REVALIDATE_SECRET`: the one secret replaces both. Until then, keep
-`NEXTPRESS_PREVIEW_SECRET` (passed as `previewSecret`), because the older
-plugin signs preview tokens with it. Check which plugin version the site runs
-before dropping it. (See the package README, "Secrets".) Set Vercel's Root Directory to `frontend`.
+setting instead. Where the site's WordPress runs the `nextpress` plugin at commit `45aa4c7` or
+later (it reads `NEXTPRESS_CLIENT_SECRET`), don't carry over
+`NEXTPRESS_PREVIEW_SECRET` or `REVALIDATE_SECRET`: the one secret replaces both.
+On an environment still running an older plugin, keep `NEXTPRESS_PREVIEW_SECRET`
+(passed as `previewSecret`), because that plugin signs preview tokens with it.
+Check each environment (local, staging, production): a submodule pin shows
+what's committed, not what's deployed. Verify with a real preview and a
+revalidate call, as in Phase 5. (See the package README, "Secrets".) Set Vercel's Root Directory to `frontend`.

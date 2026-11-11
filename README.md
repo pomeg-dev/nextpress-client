@@ -103,6 +103,11 @@ only where blocks render: the catch-all page, `not-found.tsx`, and the preview
 binding. A route that renders theme blocks without it logs a warning, and the
 blocks fall back. `config.blocks` still works but is deprecated.
 
+That includes block warming: call `nextpress.blocks.warm()` at module scope in
+`nextpress.blocks.ts`, after `register()`, never from the layout. Even a dynamic
+`import("@/nextpress.blocks")` in `layout.tsx` puts the registry back in the
+layout's graph.
+
 ## Secrets
 
 Set **one** secret, `NEXTPRESS_CLIENT_SECRET`, to the same value here and in the
@@ -113,13 +118,18 @@ the identical values, so the two sides interoperate without sharing a raw key pe
 feature. There is **no fallback**: if no secret is configured, preview and
 revalidate throw.
 
-This needs a `nextpress` plugin version that reads `NEXTPRESS_CLIENT_SECRET`
-and sends the `x-nextpress-revalidate-secret` header. Revalidate is
-authenticated now (a shared secret in a header, never the query string), and
-older plugins sent no secret at all, so on an older plugin every revalidate
-request gets a 401. An older plugin also signs preview tokens with
-`NEXTPRESS_PREVIEW_SECRET`, so keep that one (as `previewSecret`) until the
-plugin is updated, or preview stops working.
+The WordPress side needs the `nextpress` plugin from commit `45aa4c7` ("Add
+NEXTPRESS_CLIENT_SECRET with derived preview and revalidate keys") or later. It
+reads `NEXTPRESS_CLIENT_SECRET` and sends the `x-nextpress-revalidate-secret`
+header. Revalidate is authenticated now (a shared secret in a header, never the
+query string), and older plugins sent no secret at all, so on an older plugin
+every revalidate request gets a 401. An older plugin also signs preview tokens
+with `NEXTPRESS_PREVIEW_SECRET`, so on that environment keep `previewSecret` set,
+or preview stops working.
+
+Check the plugin **on each environment** (local, staging, production) before
+dropping the old secrets. A submodule pin shows what's committed, not what's
+deployed.
 
 **Sites that already use the split secrets.** The older
 `NEXTPRESS_PREVIEW_SECRET` (preview) and `REVALIDATE_SECRET` /
