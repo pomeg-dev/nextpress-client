@@ -1,5 +1,24 @@
 # @pomeg-dev/nextpress-client
 
+## 0.2.0
+
+### Minor Changes
+
+- f55d96b: Catch-all page: close four gaps found migrating Mission 2026.
+  
+  - **`data.current_post` on main content.** The main region now stamps each top-level block with `data.current_post`, as before/after/sidebar content already was. Post-aware theme blocks (post hero, related-post carousels) read it and rendered empty without it.
+  - **hreflang from Polylang.** `buildMetadata` reads `post.translations` (what the nextpress plugin sends: `{ <locale>: <site-relative path> }`) and emits one alternate per locale. Before, it only read `post.hreflang`, which the plugin never sends, so multi-locale sites got no alternates. No `x-default` is added, matching the sites' previous output.
+  - **New `config.trailingSlash`** (default `true`, the previous behaviour). Mirror your `next.config` `trailingSlash`. With `false`, Yoast redirect targets, canonical, og:url and hreflang URLs lose their trailing slash, so the redirect no longer takes a second 308 hop and canonicals point at the URL that actually serves.
+  - **New `wrapContent` slot** on `createCatchAllPage`: wraps the whole rendered body (e.g. a password gate on `post.password`) while keeping the package layout. Before, the only option was `renderContent`, which takes over the full layout.
+- 1876809: New `config.coreBlocks` for the two core-block spacing values that differ by site: `columnGap` (the `core/columns` gap when the block sets none, default `"2rem"`) and `groupInnerClassName` (the inner container of a `core/group` with a background, default `"container py-8"`). The defaults are the old hardcoded values, which came from the boilerplate and match Mission 2025. Mission 2026 uses `"4rem"` and `"container py-4"`. Before, a site with different spacing had to fork the core block to change one constant.
+
+### Patch Changes
+
+- f44616a: The `/types` and `/config` subpaths now resolve under TypeScript `moduleResolution: "node"`. They existed only in the `exports` map, which `"node"` ignores, so a consumer on that setting got "Cannot find module" from tsc while the build still worked. Both are now real files at the package root, like the other subpaths. (`"bundler"` is still the right setting for Next 15.)
+- 7a6b223: Keep server-component theme blocks out of the browser bundle. `gen-registry` now wraps the registry in a `typeof window === "undefined"` guard, which Next replaces at build time, so the client build gets an empty registry. Before, any `"use client"` component that imported `nextpress.config` (to call `getPosts` from the browser) also compiled every server-component theme block into the client graph. Hand-written core-block overrides in `nextpress.config.ts` need the same guard where the `import()` is written (see README, "Block registry"). As a consequence, `nextpress.blocks.registry` is `{}` in client components.
+  
+  This does not move `"use client"` theme blocks, so it doesn't change Mission 2026's First Load JS or where its blocks land. Next attaches them to every server entry that reaches the registry, and because `nextpress.config.ts` imports the registry, that includes the root layout. A follow-up release moves the registry out of `nextpress.config.ts`.
+
 ## 0.1.3
 
 ### Patch Changes
