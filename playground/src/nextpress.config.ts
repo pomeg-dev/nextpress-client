@@ -21,4 +21,4 @@ export const nextpress = createNextpress({
   },
 });
 
-export const { getSettings } = nextpress.data;
+export const { getSettings, getPosts } = nextpress.data;
