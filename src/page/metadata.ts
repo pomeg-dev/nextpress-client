@@ -9,6 +9,8 @@
 import type { Metadata } from "next";
 import { decode } from "html-entities";
 import { stripTrailingSlash } from "../utils/url";
+import { hreflangCodes } from "../i18n/locale-tag";
+import type { NextpressLocalesConfig } from "../config";
 
 const NOT_FOUND: Metadata = {
   title: "Not found",
@@ -29,6 +31,9 @@ function escapeRegExp(value: string): string {
  * slash); `blogPublic` is the WP `blog_public` setting. `trailingSlash: false`
  * strips the trailing slash from canonical, og:url and hreflang URLs (see
  * `config.trailingSlash`); the default leaves them as WordPress sends them.
+ * `locales` maps Polylang slugs to hreflang codes (`locales.hreflang`, else
+ * `locales.tags`) and names the default language, whose URL also becomes
+ * `x-default`.
  */
 export function buildMetadata(args: {
   post: any;
@@ -37,8 +42,9 @@ export function buildMetadata(args: {
   path: string;
   blogPublic?: string | number;
   trailingSlash?: boolean;
+  locales?: NextpressLocalesConfig;
 }): Metadata {
-  const { post, apiUrl, frontendUrl, path, blogPublic, trailingSlash = true } = args;
+  const { post, apiUrl, frontendUrl, path, blogPublic, trailingSlash = true, locales } = args;
 
   if (!post || !post.yoastHeadJSON) return NOT_FOUND;
 
@@ -63,9 +69,13 @@ export function buildMetadata(args: {
 
   const languages: { [key: string]: any } = {};
   if (post.translations && typeof post.translations === "object") {
-    // What the nextpress plugin sends (Polylang): `{ <locale>: <site-relative path> }`.
-    for (const [code, href] of Object.entries(post.translations)) {
-      if (typeof href === "string" && href) languages[code] = siteUrl(`${frontendUrl}${href}`);
+    // What the nextpress plugin sends (Polylang): `{ <slug>: <site-relative path> }`.
+    // Slugs are URL prefixes, not language codes, so map them to tags.
+    for (const [slug, href] of Object.entries(post.translations)) {
+      if (typeof href !== "string" || !href) continue;
+      const url = siteUrl(`${frontendUrl}${href}`);
+      for (const code of hreflangCodes(slug, locales)) languages[code] = url;
+      if (slug === locales?.default) languages["x-default"] = url;
     }
   } else if (post.hreflang && post.hreflang.length > 0) {
     languages["x-default"] = yoast.canonical || "/";

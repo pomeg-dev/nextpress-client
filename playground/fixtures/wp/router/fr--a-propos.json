@@ -1,0 +1,27 @@
+{
+  "id": 4,
+  "slug": { "slug": "a-propos", "full_path": "/fr/a-propos/" },
+  "type": { "id": "page", "name": "Page", "slug": "" },
+  "status": "publish",
+  "title": "À propos",
+  "path": "/fr/a-propos/",
+  "is_homepage": false,
+  "template": null,
+  "acf_data": {},
+  "language": "fr",
+  "translations": { "en": "/about/", "fr": "/fr/a-propos/", "eu": "/eu/about/" },
+  "content": [
+    {
+      "id": "block-hello-fr",
+      "blockName": "acf/demo--hello",
+      "innerHTML": "",
+      "innerBlocks": [],
+      "data": { "greeting": "Bonjour depuis le bloc de thème" }
+    }
+  ],
+  "yoastHeadJSON": {
+    "title": "À propos - Nextpress Playground",
+    "canonical": "http://127.0.0.1:4010/fr/a-propos/",
+    "og_url": "http://127.0.0.1:4010/fr/a-propos/"
+  }
+}

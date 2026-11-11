@@ -60,7 +60,7 @@
           "data": {}
         }
       ],
-      "data": {}
+      "data": { "justifyContent": "center" }
     }
   ],
   "yoastHeadJSON": {
@@ -68,5 +68,6 @@
     "canonical": "http://127.0.0.1:4010/about/",
     "og_url": "http://127.0.0.1:4010/about/"
   },
-  "translations": { "en": "/about/", "fr": "/fr/a-propos/" }
+  "language": "en",
+  "translations": { "en": "/about/", "fr": "/fr/a-propos/", "eu": "/eu/about/" }
 }
