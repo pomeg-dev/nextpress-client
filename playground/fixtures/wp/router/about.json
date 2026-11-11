@@ -29,5 +29,6 @@
     "title": "About - Nextpress Playground",
     "canonical": "http://127.0.0.1:4010/about/",
     "og_url": "http://127.0.0.1:4010/about/"
-  }
+  },
+  "translations": { "en": "/about/", "fr": "/fr/a-propos/" }
 }

@@ -82,6 +82,15 @@ export interface NextpressConfig {
   /** Public site URL, explicit — no env-precedence guessing. */
   frontendUrl?: string;
   /**
+   * Mirror of the consumer's `next.config` `trailingSlash`. Default `true`
+   * (boilerplate and Mission 2025): Yoast redirect targets get a trailing slash
+   * and WordPress URLs are left as they come. Set `false` on a site that runs
+   * `trailingSlash: false` (Mission 2026): the package then strips the slash
+   * from redirect targets, canonical, og:url and hreflang URLs, so none of them
+   * points at a URL that Next 308s to its slashless form.
+   */
+  trailingSlash?: boolean;
+  /**
    * Unified shared secret (`NEXTPRESS_CLIENT_SECRET`). When set, the package
    * derives per-purpose subkeys from it (HMAC) for preview-token signing and the
    * revalidate webhook — one env var, cryptographically separated. The WordPress
@@ -126,6 +135,8 @@ export interface NextpressContext {
   apiUrl: string;
   /** Public site URL, trailing slash stripped. Required by the sitemap proxy. */
   frontendUrl?: string;
+  /** Whether the site's URLs end in a slash (`config.trailingSlash`, default true). */
+  trailingSlash: boolean;
   /** Settings keys eligible to be used as cache tags by `getSettings`. */
   settingsKeys: string[];
   /** Revalidate endpoint secret and extra allowed tags. */
@@ -168,6 +179,7 @@ export function resolveConfig(config: NextpressConfig): NextpressContext {
   return {
     apiUrl: stripTrailingSlash(config.apiUrl.trim()),
     frontendUrl: config.frontendUrl ? stripTrailingSlash(config.frontendUrl.trim()) : undefined,
+    trailingSlash: config.trailingSlash ?? true,
     settingsKeys,
     revalidate: config.revalidate,
     sitemap: {

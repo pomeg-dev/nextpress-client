@@ -133,6 +133,20 @@ export interface CatchAllPageOptions {
    * use it only when you need to change the surrounding layout itself.
    */
   renderContent?: (args: CatchAllRenderArgs) => React.ReactNode;
+  /**
+   * Wrap the whole rendered body (whatever `renderContent` or the default layout
+   * returns), e.g. a password gate on `post.password`, a geo gate or an A/B
+   * wrapper. Unlike `renderContent` it keeps the package layout. Default: none.
+   */
+  wrapContent?: (args: CatchAllWrapArgs) => React.ReactNode;
+}
+
+/** Args for the `wrapContent` slot. */
+export interface CatchAllWrapArgs {
+  /** The rendered body to wrap. */
+  children: React.ReactNode;
+  /** The resolved post (may be absent on a taxonomy page). */
+  post: any;
 }
 
 export interface CatchAllPage {
@@ -195,7 +209,9 @@ export function createPage(
           data-pageurl={post?.slug?.slug || "/"}
           data-postid={post?.id || 0}
         >
-          {post?.content && <BlockParser blocks={post.content} />}
+          {/* Stamp `data.current_post` on each block, as before/after/sidebar
+              content already gets: post-aware blocks (hero, related posts) read it. */}
+          {post?.content && <BlockParser blocks={additionalPostData(post.content, post)} />}
         </main>
       );
     }
@@ -300,7 +316,12 @@ export function createPage(
       // Yoast redirect.
       if (post?.yoastHeadJSON?.redirect) {
         const target = post.yoastHeadJSON.redirect;
-        const redirectUrl = target.endsWith("/") ? target : target + "/";
+        // Match the site's `trailingSlash`, or Next adds a second (308) hop.
+        const redirectUrl = !ctx.trailingSlash
+          ? stripTrailingSlash(target)
+          : target.endsWith("/")
+            ? target
+            : target + "/";
         if (target.includes("http")) {
           permanentRedirect(redirectUrl);
         } else {
@@ -356,7 +377,8 @@ export function createPage(
         term,
       };
 
-      return (options.renderContent ?? composeContent)(renderArgs);
+      const content = (options.renderContent ?? composeContent)(renderArgs);
+      return options.wrapContent ? options.wrapContent({ children: content, post }) : content;
     }
 
     async function generateMetadata({ params }: CatchAllPageProps): Promise<Metadata> {
@@ -388,6 +410,7 @@ export function createPage(
         frontendUrl,
         path,
         blogPublic: settings?.blog_public,
+        trailingSlash: ctx.trailingSlash,
       });
     }
 

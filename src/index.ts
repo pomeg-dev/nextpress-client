@@ -45,6 +45,7 @@ export type {
   CatchAllMainArgs,
   CatchAllSidebarArgs,
   CatchAllAfterArgs,
+  CatchAllWrapArgs,
 } from "./page";
 export type {
   NextpressAnalyticsConfig,

@@ -1,0 +1,13 @@
+{
+  "id": 3,
+  "slug": { "slug": "old-about", "full_path": "/old-about/" },
+  "type": { "id": "page", "name": "Page", "slug": "" },
+  "status": "publish",
+  "title": "Old about",
+  "path": "/old-about/",
+  "is_homepage": false,
+  "template": null,
+  "acf_data": {},
+  "content": [],
+  "yoastHeadJSON": { "title": "Old about", "redirect": "about/" }
+}

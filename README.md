@@ -72,6 +72,7 @@ export const nextpress = createNextpress({
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
   // setting. Set it only to override that (e.g. a different canonical domain).
+  // trailingSlash: false,  // mirror next.config's `trailingSlash` (default true)
 });
 
 // Ergonomic re-exports for call sites:
@@ -200,6 +201,8 @@ import CategoryArchive from "@/ui/category-archive";
 const page = nextpress.page.createCatchAllPage({
   renderTaxPage: ({ taxonomy, term }) => <CategoryArchive taxonomy={taxonomy} term={term} />,
   // optional per-region overrides: renderBefore / renderMain / renderSidebar / renderAfter
+  // optional wrapper around the whole body, e.g. a password gate:
+  // wrapContent: ({ children, post }) => post?.password ? <PasswordGate password={post.password}>{children}</PasswordGate> : children,
 });
 export default page.Page;
 export const generateMetadata = page.generateMetadata;

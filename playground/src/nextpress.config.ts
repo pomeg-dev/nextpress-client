@@ -11,6 +11,7 @@ if (!apiUrl) {
 export const nextpress = createNextpress({
   apiUrl,
   // frontendUrl comes from the fixture `frontend_url` setting.
+  trailingSlash: false,
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
   blocks,
   cacheWarmer: { blocks: ["core/paragraph", "core/heading", "acf/demo--hello"] },

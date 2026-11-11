@@ -8,6 +8,7 @@
 
 import type { Metadata } from "next";
 import { decode } from "html-entities";
+import { stripTrailingSlash } from "../utils/url";
 
 const NOT_FOUND: Metadata = {
   title: "Not found",
@@ -25,7 +26,9 @@ function escapeRegExp(value: string): string {
  * metadata when the post has no Yoast data. `apiUrl` is the WordPress base URL
  * (its occurrences in canonical/OG URLs are rewritten to `frontendUrl`);
  * `frontendUrl` is the public site URL; `path` is the request path (no leading
- * slash); `blogPublic` is the WP `blog_public` setting.
+ * slash); `blogPublic` is the WP `blog_public` setting. `trailingSlash: false`
+ * strips the trailing slash from canonical, og:url and hreflang URLs (see
+ * `config.trailingSlash`); the default leaves them as WordPress sends them.
  */
 export function buildMetadata(args: {
   post: any;
@@ -33,31 +36,38 @@ export function buildMetadata(args: {
   frontendUrl: string;
   path: string;
   blogPublic?: string | number;
+  trailingSlash?: boolean;
 }): Metadata {
-  const { post, apiUrl, frontendUrl, path, blogPublic } = args;
+  const { post, apiUrl, frontendUrl, path, blogPublic, trailingSlash = true } = args;
 
   if (!post || !post.yoastHeadJSON) return NOT_FOUND;
 
   const yoast = post.yoastHeadJSON;
   const apiUrlPattern = apiUrl ? new RegExp(escapeRegExp(apiUrl), "g") : null;
+  const siteUrl = (url: string) => (trailingSlash ? url : stripTrailingSlash(url));
 
   yoast.title = decode(yoast.title);
   yoast.metadataBase = frontendUrl ? new URL(frontendUrl) : undefined;
 
   if (yoast.canonical) {
-    const canonical = apiUrlPattern
-      ? yoast.canonical.replace(apiUrlPattern, frontendUrl)
-      : yoast.canonical;
+    const canonical = siteUrl(
+      apiUrlPattern ? yoast.canonical.replace(apiUrlPattern, frontendUrl) : yoast.canonical
+    );
     yoast.canonical = canonical;
     yoast.alternates = { canonical };
   } else if (!path || path === "") {
     yoast.alternates = { canonical: `${frontendUrl}` };
   } else {
-    yoast.alternates = { canonical: `${frontendUrl}/${path}` };
+    yoast.alternates = { canonical: siteUrl(`${frontendUrl}/${path}`) };
   }
 
   const languages: { [key: string]: any } = {};
-  if (post.hreflang && post.hreflang.length > 0) {
+  if (post.translations && typeof post.translations === "object") {
+    // What the nextpress plugin sends (Polylang): `{ <locale>: <site-relative path> }`.
+    for (const [code, href] of Object.entries(post.translations)) {
+      if (typeof href === "string" && href) languages[code] = siteUrl(`${frontendUrl}${href}`);
+    }
+  } else if (post.hreflang && post.hreflang.length > 0) {
     languages["x-default"] = yoast.canonical || "/";
     post.hreflang.forEach((locale: { code: string; href: string }) => {
       languages[locale.code] = locale.href;
@@ -82,7 +92,9 @@ export function buildMetadata(args: {
       ...(yoast.og_type ? { type: yoast.og_type } : {}),
       title: yoast.og_title,
       description: yoast.og_description,
-      url: apiUrlPattern ? yoast.og_url?.replace(apiUrlPattern, frontendUrl) : yoast.og_url,
+      url:
+        yoast.og_url &&
+        siteUrl(apiUrlPattern ? yoast.og_url.replace(apiUrlPattern, frontendUrl) : yoast.og_url),
       siteName: yoast.og_site_name,
       images: yoast.og_image?.map((image: any) => ({
         url: image.url,
