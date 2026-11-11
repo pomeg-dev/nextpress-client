@@ -132,10 +132,10 @@ Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
 pass `blocks` to `createNextpress` (consumer entries override core defaults).
 
 The generated registry is **empty in the browser build**. It's wrapped in
-`typeof window === "undefined"`, which Next replaces at build time. Blocks only
-render in Server Components, but client components import `nextpress.config`
-for data functions like `getPosts`, so without the guard every block and its
-dependencies would ship to the browser.
+`typeof window === "undefined"`, which Next replaces at build time. Client
+components import `nextpress.config` for data functions like `getPosts`. Without
+the guard, that import would also compile every server-component block, and its
+dependencies, into the browser bundle.
 
 To override a core block by hand, guard it the same way, in the file where you
 write the `import()`. The bundler includes a module because of the `import()` in
