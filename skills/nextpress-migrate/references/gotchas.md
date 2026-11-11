@@ -48,10 +48,14 @@ Each of these cost time on the pilot. Check them before you deploy.
 
 ## Multi-language (Polylang)
 
-- **Slugs aren't language codes.** Polylang slugs are URL prefixes. Before
-  wiring `config.locales`, check each one against BCP 47: `eu` alone is Basque,
-  and made-up slugs like `en-intl` are invalid, so Google ignores them in
-  hreflang. Map them in `locales.tags`, or rename the slug in Polylang.
+- **Slugs aren't language codes.** Polylang slugs are URL prefixes, chosen for
+  the URLs (don't rename them for SEO). Check each against what it would emit:
+  `eu` alone is Basque, `en-intl` is invalid. Map the page language in
+  `locales.tags` and the hreflang code(s) in `locales.hreflang`. Google only
+  accepts ISO 639-1 plus an optional ISO 3166-1 alpha-2 country, so not
+  `en-150` or `en-EU`; use `false` for a language with no valid code. Look at
+  each language's Polylang *locale* too: two languages sharing `en_GB` need
+  different hreflang codes.
 - **Use the tag, not the slug, for formatting.** `useLocaleContext().tag` for
   `Intl.DateTimeFormat`; `locale` (the slug) only for building URLs. Links to the
   default language's home are `/`, not `/${locale}`, because the default has no

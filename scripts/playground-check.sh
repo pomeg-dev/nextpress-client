@@ -188,10 +188,12 @@ check /about 200 \
   '<div class="container py-4">' \
   'style="gap:3rem"' \
   'justify-center' \
-  'hrefLang="en-150" href="https://playground.example/eu/about"/>' \
+  'hrefLang="en-GB" href="https://playground.example/about"/>' \
   'hrefLang="x-default" href="https://playground.example/about"/>'
-# Polylang slugs map to language tags: `eu` must not reach hreflang (it's Basque).
+# Polylang slugs map to hreflang codes: `eu` must not reach hreflang (it's
+# Basque), and a language mapped to `false` is left out entirely.
 check_absent /about 'hrefLang="eu"'
+check_absent /about 'href="https://playground.example/eu/about"'
 # A page's language picks its before_content_<lang> and reaches every block.
 check /fr/a-propos 200 \
   "Contenu avant la page, en français." \

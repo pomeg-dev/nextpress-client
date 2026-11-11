@@ -29,6 +29,7 @@ export {
   generateSettingsKeys,
   resolveLocalizedSetting,
   localeTag,
+  hreflangCodes,
 } from "./i18n";
 export { coreBlocks, Fallback } from "./blocks";
 export { createAnalyticsApi, defaultGetPageType } from "./analytics";

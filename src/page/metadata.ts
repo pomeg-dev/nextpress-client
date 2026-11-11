@@ -9,7 +9,7 @@
 import type { Metadata } from "next";
 import { decode } from "html-entities";
 import { stripTrailingSlash } from "../utils/url";
-import { localeTag } from "../i18n/locale-tag";
+import { hreflangCodes } from "../i18n/locale-tag";
 import type { NextpressLocalesConfig } from "../config";
 
 const NOT_FOUND: Metadata = {
@@ -31,8 +31,9 @@ function escapeRegExp(value: string): string {
  * slash); `blogPublic` is the WP `blog_public` setting. `trailingSlash: false`
  * strips the trailing slash from canonical, og:url and hreflang URLs (see
  * `config.trailingSlash`); the default leaves them as WordPress sends them.
- * `locales` maps Polylang slugs to hreflang tags (`locales.tags`) and names the
- * default language, whose URL also becomes `x-default`.
+ * `locales` maps Polylang slugs to hreflang codes (`locales.hreflang`, else
+ * `locales.tags`) and names the default language, whose URL also becomes
+ * `x-default`.
  */
 export function buildMetadata(args: {
   post: any;
@@ -73,7 +74,7 @@ export function buildMetadata(args: {
     for (const [slug, href] of Object.entries(post.translations)) {
       if (typeof href !== "string" || !href) continue;
       const url = siteUrl(`${frontendUrl}${href}`);
-      languages[localeTag(slug, locales)] = url;
+      for (const code of hreflangCodes(slug, locales)) languages[code] = url;
       if (slug === locales?.default) languages["x-default"] = url;
     }
   } else if (post.hreflang && post.hreflang.length > 0) {

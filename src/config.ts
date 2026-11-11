@@ -18,12 +18,21 @@ export interface NextpressLocalesConfig {
   /** All locale slugs the site serves, including the default. */
   available: string[];
   /**
-   * Language tag (BCP 47) for a slug that isn't one, used for hreflang,
-   * `<html lang>` and date formatting. Polylang slugs are URL prefixes, not
-   * language codes: `eu` alone means Basque, so a European English site maps
-   * `{ eu: "en-150" }`. Slugs not listed are used as their own tag.
+   * Language tag (BCP 47) per slug, for `<html lang>` and date formatting.
+   * Polylang slugs are URL prefixes, not language codes (`eu` alone means
+   * Basque), so map any that aren't: `{ eu: "en", "en-intl": "en" }`. Slugs not
+   * listed are used as their own tag.
    */
   tags?: Record<string, string>;
+  /**
+   * hreflang code(s) per slug, when they differ from `tags`. Google only accepts
+   * an ISO 639-1 language with an optional ISO 3166-1 alpha-2 country (`en`,
+   * `en-GB`); it ignores UN M.49 regions (`en-150`) and reserved codes (`EU`).
+   * `false` leaves the language out of hreflang (e.g. "English EU", which has no
+   * valid code); an array lists several codes for the same page. The default
+   * language's URL is also emitted as `x-default`.
+   */
+  hreflang?: Record<string, string | string[] | false>;
 }
 
 export interface NextpressSettingsConfig {

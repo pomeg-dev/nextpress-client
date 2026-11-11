@@ -250,16 +250,27 @@ export const generateStaticParams = page.generateStaticParams;
 ## Multi-language sites (Polylang)
 
 Set `locales` in config. Its slugs are Polylang's language slugs, which are
-also the URL prefixes (the default language has none):
+also the URL prefixes (the default language has none). Slugs are chosen for
+URLs, so they're often not valid language codes. Map those, separately for the
+page's language and for hreflang:
 
 ```ts
 locales: {
-  default: "en-150",
-  available: ["en-150", "en", "fr", "eu", "it", "de", "es"],
-  // Slugs that aren't valid language codes: `eu` alone means Basque.
-  tags: { eu: "en-150" },
+  default: "en-intl",
+  available: ["en-intl", "en", "eu", "fr", "de", "it", "es"],
+  // <html lang> and date formatting. `eu` alone means Basque.
+  tags: { "en-intl": "en", eu: "en" },
+  // hreflang, where it differs from `tags`. Google accepts only an ISO 639-1
+  // language plus an optional ISO 3166-1 alpha-2 country: not `en-150`, not
+  // `en-EU`. `false` leaves a language out (here "English EU", which has no
+  // valid code); an array gives one page several codes.
+  hreflang: { en: "en-GB", eu: false },
 },
 ```
+
+The default language's URL is also emitted as `x-default`, so this example
+gives `en` + `x-default` for International English, `en-GB` for English,
+nothing for English EU, and `fr`/`de`/`it`/`es` for the rest.
 
 What the package does with it:
 
@@ -271,8 +282,9 @@ What the package does with it:
   parser, and core blocks pass it down to inner blocks, so a theme block can
   scope its queries with `getPosts({ lang: props.language })` or
   `getTaxTerms(taxonomy, hideEmpty, props.language)`.
-- **hreflang.** One alternate per translation, keyed by `localeTag(slug)`
-  (`tags[slug]`, else the slug), plus `x-default` for the default language.
+- **hreflang.** One alternate per translation and code (`hreflangCodes(slug)`:
+  `hreflang[slug]`, else `tags[slug]`, else the slug), plus `x-default` for the
+  default language.
 - **`LocaleProvider`** (`/i18n`) takes the same `locales` (pass
   `nextpress.config.locales` from the layout). The locale follows the URL even
   for a language you have no messages file for yet; only the messages fall back

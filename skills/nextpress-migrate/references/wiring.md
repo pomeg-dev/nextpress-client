@@ -89,7 +89,7 @@ export const nextpress = createNextpress({
   // coreBlocks: { columnGap: "4rem", groupInnerClassName: "container py-4" }, // only if the site's spacing differs
   // Polylang sites only. Slugs are Polylang's; map any that aren't real language
   // codes (`eu` alone is Basque). See the package README, "Multi-language sites".
-  // locales: { default: "en", available: ["en", "fr", "eu"], tags: { eu: "en-150" } },
+  // locales: { default: "en", available: ["en", "fr", "eu"], tags: { eu: "en" }, hreflang: { en: "en-GB", eu: false } },
   cacheWarmer: {
     blocks: ["core/paragraph", "core/heading", "core/image", "core/group", "core/columns", "core/column"],
   },

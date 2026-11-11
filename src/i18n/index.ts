@@ -6,4 +6,4 @@ export {
   generateSettingsKeys,
   resolveLocalizedSetting,
 } from "./settings-keys";
-export { localeTag } from "./locale-tag";
+export { localeTag, hreflangCodes } from "./locale-tag";
