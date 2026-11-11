@@ -155,11 +155,11 @@ check / 200 \
 check_absent / "127.0.0.1:$fixture_port"
 # Theme blocks render on the server. A client component importing the config
 # instance must not drag them (and their dependencies) into the browser bundle.
-if grep -rqF "Current post: " "$pg/.next/static"; then
-  echo "FAIL client bundle contains theme-block code (the demo hello block)"
+if grep -rqF -e "Current post: " -e "Quote override: " "$pg/.next/static"; then
+  echo "FAIL client bundle contains block code (demo hello block or core/quote override)"
   failures=$((failures + 1))
 else
-  echo "ok   client bundle has no theme-block code"
+  echo "ok   client bundle has no theme-block or override code"
 fi
 # trailingSlash: false strips the slash from canonical, og:url and hreflang;
 # Polylang translations become hreflang alternates; wrapContent wraps the body;

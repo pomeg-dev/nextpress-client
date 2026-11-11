@@ -131,6 +131,26 @@ node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs \
 Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
 pass `blocks` to `createNextpress` (consumer entries override core defaults).
 
+The generated registry is **empty in the browser build**. It's wrapped in
+`typeof window === "undefined"`, which Next replaces at build time. Blocks only
+render in Server Components, but client components import `nextpress.config`
+for data functions like `getPosts`, so without the guard every block and its
+dependencies would ship to the browser.
+
+To override a core block by hand, guard it the same way, in the file where you
+write the `import()`. The bundler includes a module because of the `import()` in
+your source, so a guard anywhere else is too late:
+
+```ts
+// src/nextpress.config.ts
+blocks: {
+  ...blocks,
+  ...(typeof window === "undefined"
+    ? { "core/button": () => import("@ui/wordpress/blocks/button") }
+    : {}),
+},
+```
+
 ## Tailwind — the one setup step that isn't obvious
 
 The core blocks emit **static** Tailwind utility classes (`container`, `py-8`,

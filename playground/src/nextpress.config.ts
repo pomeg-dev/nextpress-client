@@ -13,7 +13,13 @@ export const nextpress = createNextpress({
   // frontendUrl comes from the fixture `frontend_url` setting.
   trailingSlash: false,
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
-  blocks,
+  blocks: {
+    ...blocks,
+    // A core-block override, guarded so it stays out of the browser bundle.
+    ...(typeof window === "undefined"
+      ? { "core/quote": () => import("@/blocks/quote") }
+      : {}),
+  },
   cacheWarmer: { blocks: ["core/paragraph", "core/heading", "acf/demo--hello"] },
   // Non-default spacing, so the check proves config reaches the core blocks.
   coreBlocks: { columnGap: "3rem", groupInnerClassName: "container py-4" },
