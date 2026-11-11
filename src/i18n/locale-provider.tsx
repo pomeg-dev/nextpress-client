@@ -3,13 +3,18 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
+import { localeTag } from "./locale-tag";
 
 export const LocaleContext = createContext<{
+  /** The active Polylang slug, from the URL's first segment (e.g. `"fr"`). */
   locale: string;
   setLocale: (locale: string) => void;
+  /** The slug's language tag (`locales.tags`), for `Intl` formatting and `lang`. */
+  tag: string;
 }>({
   locale: "en",
   setLocale: () => {},
+  tag: "en",
 });
 
 export const useLocaleContext = () => useContext(LocaleContext);
@@ -17,6 +22,7 @@ export const useLocaleContext = () => useContext(LocaleContext);
 type LocalesConfig = {
   default: string;
   available: string[];
+  tags?: Record<string, string>;
 };
 
 /** Detect the active locale from the pathname's first segment. */
@@ -27,12 +33,12 @@ function detectLocale(pathname: string, locales: LocalesConfig): string {
 }
 
 function HtmlLangUpdater() {
-  const { locale } = useLocaleContext();
+  const { tag } = useLocaleContext();
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.lang = locale;
+      document.documentElement.lang = tag;
     }
-  }, [locale]);
+  }, [tag]);
   return null;
 }
 
@@ -44,6 +50,10 @@ function HtmlLangUpdater() {
  * `messages` map of its own translation JSON. Detection re-syncs on every client
  * navigation (keyed on `usePathname`), so the locale is never stale after the
  * language switcher changes the route.
+ *
+ * The locale follows the URL whether or not `messages` has that language: a
+ * site can serve `/fr` before it has `fr.json`. Only the messages fall back
+ * (to the default language's), so links and date formatting stay correct.
  */
 export function LocaleProvider({
   children,
@@ -60,18 +70,18 @@ export function LocaleProvider({
   const [locale, setLocale] = useState(locales.default);
 
   useEffect(() => {
-    const detected = detectLocale(pathname ?? "/", locales);
-    setLocale(messages[detected] ? detected : locales.default);
+    setLocale(detectLocale(pathname ?? "/", locales));
     // Re-run on every navigation so the locale follows the route.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
-  const activeMessages = messages[locale] ?? messages[locales.default];
+  const activeMessages = messages[locale] ?? messages[locales.default] ?? {};
+  const tag = localeTag(locale, locales);
 
   return (
-    <LocaleContext.Provider value={{ locale, setLocale }}>
+    <LocaleContext.Provider value={{ locale, setLocale, tag }}>
       <HtmlLangUpdater />
-      <NextIntlClientProvider locale={locale} messages={activeMessages} timeZone={timeZone}>
+      <NextIntlClientProvider locale={tag} messages={activeMessages} timeZone={timeZone}>
         {children}
       </NextIntlClientProvider>
     </LocaleContext.Provider>

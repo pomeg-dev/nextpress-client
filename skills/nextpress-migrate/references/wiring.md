@@ -87,7 +87,9 @@ export const nextpress = createNextpress({
   // No `blocks` here: they're registered in nextpress.blocks.ts (see below).
   // trailingSlash: false,  // mirror next.config's trailingSlash (default true)
   // coreBlocks: { columnGap: "4rem", groupInnerClassName: "container py-4" }, // only if the site's spacing differs
-  // locales: { default: "en", available: ["en", "fr"] }, // Polylang sites only
+  // Polylang sites only. Slugs are Polylang's; map any that aren't real language
+  // codes (`eu` alone is Basque). See the package README, "Multi-language sites".
+  // locales: { default: "en", available: ["en", "fr", "eu"], tags: { eu: "en-150" } },
   cacheWarmer: {
     blocks: ["core/paragraph", "core/heading", "core/image", "core/group", "core/columns", "core/column"],
   },
@@ -251,13 +253,18 @@ Inside the site's own `layout.tsx`, change only these:
 // app/providers.tsx. The site keeps its translation JSON; the package does the rest.
 "use client";
 import { LocaleProvider as NextpressLocaleProvider } from "@pomeg-dev/nextpress-client/i18n";
+import type { NextpressConfig } from "@pomeg-dev/nextpress-client";
 import enMessages from "../../ui/languages/en.json";
+
+type NextpressLocales = NonNullable<NextpressConfig["locales"]>;
 
 const messages = { en: enMessages };
 
-export function LocaleProvider({ children, defaultLocale = "en" }: { children: React.ReactNode; defaultLocale?: string }) {
+// `locales` is `nextpress.config.locales`, passed in from the (server) layout.
+// Single-language sites can omit it.
+export function LocaleProvider({ children, locales }: { children: React.ReactNode; locales?: NextpressLocales }) {
   return (
-    <NextpressLocaleProvider messages={messages} locales={{ default: defaultLocale, available: Object.keys(messages) }}>
+    <NextpressLocaleProvider messages={messages} locales={locales ?? { default: "en", available: ["en"] }}>
       {children}
     </NextpressLocaleProvider>
   );

@@ -17,6 +17,13 @@ export interface NextpressLocalesConfig {
   default: string;
   /** All locale slugs the site serves, including the default. */
   available: string[];
+  /**
+   * Language tag (BCP 47) for a slug that isn't one, used for hreflang,
+   * `<html lang>` and date formatting. Polylang slugs are URL prefixes, not
+   * language codes: `eu` alone means Basque, so a European English site maps
+   * `{ eu: "en-150" }`. Slugs not listed are used as their own tag.
+   */
+  tags?: Record<string, string>;
 }
 
 export interface NextpressSettingsConfig {

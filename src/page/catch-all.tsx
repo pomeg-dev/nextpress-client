@@ -59,12 +59,16 @@ export interface CatchAllRenderArgs {
   taxonomy?: string;
   /** Term slug when `isTaxPage`. */
   term?: string;
+  /** The page's Polylang language (`post.language`), else `config.locales.default`. */
+  language?: string;
 }
 
 /** Args for the `renderBefore` slot — the settings-merged pre-content blocks. */
 export interface CatchAllBeforeArgs {
   beforeContent: any[];
   post: any;
+  /** The page's language, for `<BlockParser language>` (design rule 9). */
+  language?: string;
 }
 
 /**
@@ -74,18 +78,24 @@ export interface CatchAllBeforeArgs {
 export interface CatchAllMainArgs {
   post: any;
   hasSidebar: boolean;
+  /** The page's language, for `<BlockParser language>` (design rule 9). */
+  language?: string;
 }
 
 /** Args for the `renderSidebar` slot — only called when there is sidebar content. */
 export interface CatchAllSidebarArgs {
   sidebarContent: any[];
   post: any;
+  /** The page's language, for `<BlockParser language>` (design rule 9). */
+  language?: string;
 }
 
 /** Args for the `renderAfter` slot — the settings-merged post-content blocks. */
 export interface CatchAllAfterArgs {
   afterContent: any[];
   post: any;
+  /** The page's language, for `<BlockParser language>` (design rule 9). */
+  language?: string;
 }
 
 export interface CatchAllPageOptions {
@@ -197,11 +207,11 @@ export function createPage(
     const comingSoonSlug = comingSoonPath ? comingSoonPath.replace(/^\//, "") : null;
 
     // Default region renderers — each overridable via the matching slot.
-    function defaultBefore({ beforeContent }: CatchAllBeforeArgs): React.ReactNode {
-      return <BlockParser blocks={beforeContent} />;
+    function defaultBefore({ beforeContent, language }: CatchAllBeforeArgs): React.ReactNode {
+      return <BlockParser blocks={beforeContent} language={language} />;
     }
 
-    function defaultMain({ post, hasSidebar }: CatchAllMainArgs): React.ReactNode {
+    function defaultMain({ post, hasSidebar, language }: CatchAllMainArgs): React.ReactNode {
       return (
         <main
           className={hasSidebar ? undefined : "no-sidebar"}
@@ -211,21 +221,23 @@ export function createPage(
         >
           {/* Stamp `data.current_post` on each block, as before/after/sidebar
               content already gets: post-aware blocks (hero, related posts) read it. */}
-          {post?.content && <BlockParser blocks={additionalPostData(post.content, post)} />}
+          {post?.content && (
+            <BlockParser blocks={additionalPostData(post.content, post)} language={language} />
+          )}
         </main>
       );
     }
 
-    function defaultSidebar({ sidebarContent }: CatchAllSidebarArgs): React.ReactNode {
+    function defaultSidebar({ sidebarContent, language }: CatchAllSidebarArgs): React.ReactNode {
       return (
         <aside className="sidebar">
-          <BlockParser blocks={sidebarContent} />
+          <BlockParser blocks={sidebarContent} language={language} />
         </aside>
       );
     }
 
-    function defaultAfter({ afterContent }: CatchAllAfterArgs): React.ReactNode {
-      return <BlockParser blocks={afterContent} />;
+    function defaultAfter({ afterContent, language }: CatchAllAfterArgs): React.ReactNode {
+      return <BlockParser blocks={afterContent} language={language} />;
     }
 
     const renderBefore = options.renderBefore ?? defaultBefore;
@@ -237,8 +249,17 @@ export function createPage(
     // the layout that places them (the `content-sidebar` wrapper, the tax branch);
     // a consumer that needs to change *that* passes `renderContent` instead.
     function composeContent(args: CatchAllRenderArgs): React.ReactNode {
-      const { post, beforeContent, afterContent, sidebarContent, schema, isTaxPage, taxonomy, term } =
-        args;
+      const {
+        post,
+        beforeContent,
+        afterContent,
+        sidebarContent,
+        schema,
+        isTaxPage,
+        taxonomy,
+        term,
+        language,
+      } = args;
       const hasSidebar = !!sidebarContent;
 
       return (
@@ -249,7 +270,7 @@ export function createPage(
               dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
             />
           )}
-          {renderBefore({ beforeContent, post })}
+          {renderBefore({ beforeContent, post, language })}
           {isTaxPage && taxonomy && term ? (
             options.renderTaxPage ? (
               options.renderTaxPage({ taxonomy, term })
@@ -258,13 +279,13 @@ export function createPage(
             )
           ) : hasSidebar ? (
             <section className="content-sidebar container">
-              {renderMain({ post, hasSidebar: true })}
-              {renderSidebar({ sidebarContent: sidebarContent as any[], post })}
+              {renderMain({ post, hasSidebar: true, language })}
+              {renderSidebar({ sidebarContent: sidebarContent as any[], post, language })}
             </section>
           ) : (
-            renderMain({ post, hasSidebar: false })
+            renderMain({ post, hasSidebar: false, language })
           )}
-          {renderAfter({ afterContent, post })}
+          {renderAfter({ afterContent, post, language })}
         </>
       );
     }
@@ -347,16 +368,33 @@ export function createPage(
           : post.yoastHeadJSON.schema;
       }
 
+      // The page's Polylang language: picks the per-language before/after
+      // content and is threaded to every block (design rule 9).
+      const language: string | undefined = post?.language || ctx.locales?.default;
+
+      // Settings-level before/after content, per language when WordPress has it
+      // (`before_content_<lang>`), else the unsuffixed default.
+      let defaultBefore = settings?.before_content || [];
+      let defaultAfter = settings?.after_content || [];
+      if (post?.language) {
+        const localized = await data.getSettings([
+          `before_content_${post.language}`,
+          `after_content_${post.language}`,
+        ]);
+        defaultBefore = localized?.[`before_content_${post.language}`] || defaultBefore;
+        defaultAfter = localized?.[`after_content_${post.language}`] || defaultAfter;
+      }
+
       // Merge page blocks with the settings-level before/after content.
       const beforeContent = parseTemplateBlocks(
         post?.template?.before_content?.length ? post.template.before_content : [],
-        settings?.before_content || [],
+        defaultBefore,
         post as any,
         true
       );
       const afterContent = parseTemplateBlocks(
         post?.template?.after_content?.length ? post.template.after_content : [],
-        settings?.after_content || [],
+        defaultAfter,
         post as any
       );
 
@@ -375,6 +413,7 @@ export function createPage(
         isTaxPage,
         taxonomy,
         term,
+        language,
       };
 
       const content = (options.renderContent ?? composeContent)(renderArgs);
@@ -411,6 +450,7 @@ export function createPage(
         path,
         blogPublic: settings?.blog_public,
         trailingSlash: ctx.trailingSlash,
+        locales: ctx.locales,
       });
     }
 

@@ -17,6 +17,10 @@ const Columns: React.FC<BlockComponentProps> = ({ parser, language, ...block }) 
 
   const isStackedOnMobile = data?.isStackedOnMobile !== false;
   const verticalAlignment = data?.verticalAlignment;
+  // Horizontal justification. Core Gutenberg has no such control on columns; a
+  // site adds one in the editor (Mission 2026's columns-justify.js) storing
+  // `justifyContent` on the block, mirroring the native vertical alignment.
+  const justifyContent = data?.justifyContent;
   const columnGap = data?.style?.spacing?.blockGap || data?.columnGap || parser?.coreBlocks?.columnGap || "2rem";
 
   const getColumnClasses = () => {
@@ -32,6 +36,10 @@ const Columns: React.FC<BlockComponentProps> = ({ parser, language, ...block }) 
     "items-start": verticalAlignment === "top",
     "items-end": verticalAlignment === "bottom",
     "items-stretch": verticalAlignment === "stretch" || !verticalAlignment,
+    "justify-start": justifyContent === "left",
+    "justify-center": justifyContent === "center",
+    "justify-end": justifyContent === "right",
+    "justify-between": justifyContent === "space-between",
   });
 
   const getGapStyle = () => {

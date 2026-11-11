@@ -46,6 +46,20 @@ Each of these cost time on the pilot. Check them before you deploy.
   direct hits on `/api/sitemap-proxy/*.xml`. Crawler-facing URLs are fine; just
   don't test by hitting the proxy path directly.
 
+## Multi-language (Polylang)
+
+- **Slugs aren't language codes.** Polylang slugs are URL prefixes. Before
+  wiring `config.locales`, check each one against BCP 47: `eu` alone is Basque,
+  and made-up slugs like `en-intl` are invalid, so Google ignores them in
+  hreflang. Map them in `locales.tags`, or rename the slug in Polylang.
+- **Use the tag, not the slug, for formatting.** `useLocaleContext().tag` for
+  `Intl.DateTimeFormat`; `locale` (the slug) only for building URLs. Links to the
+  default language's home are `/`, not `/${locale}`, because the default has no
+  prefix.
+- **Language-scoped blocks** read `props.language` and pass it as `lang` to
+  `getPosts` / `getTaxTerms`. A client component that refetches (load-more,
+  filters) needs it handed down in its props.
+
 ## Styling
 
 - **Tailwind scan.** Add the package to `content[]` (TW3) or `@source` (TW4)

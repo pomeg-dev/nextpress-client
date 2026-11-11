@@ -11,6 +11,8 @@ export const nextpress = createNextpress({
   apiUrl,
   // frontendUrl comes from the fixture `frontend_url` setting.
   trailingSlash: false,
+  // Polylang slugs aren't always language codes: `eu` here is European English.
+  locales: { default: "en", available: ["en", "fr", "eu"], tags: { eu: "en-150" } },
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
   // No `blocks` here: the registry is registered in nextpress.blocks.ts, which
   // only block-rendering routes import (the root layout imports this file).

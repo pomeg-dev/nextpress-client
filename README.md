@@ -247,6 +247,38 @@ export const generateMetadata = page.generateMetadata;
 export const generateStaticParams = page.generateStaticParams;
 ```
 
+## Multi-language sites (Polylang)
+
+Set `locales` in config. Its slugs are Polylang's language slugs, which are
+also the URL prefixes (the default language has none):
+
+```ts
+locales: {
+  default: "en-150",
+  available: ["en-150", "en", "fr", "eu", "it", "de", "es"],
+  // Slugs that aren't valid language codes: `eu` alone means Basque.
+  tags: { eu: "en-150" },
+},
+```
+
+What the package does with it:
+
+- **Per-language before/after content.** The catch-all page uses
+  `before_content_<lang>` / `after_content_<lang>` for the page's language
+  (`post.language`), falling back to `before_content` / `after_content`.
+  Listing a language in `available` also makes those settings revalidatable.
+- **`language` on every block.** The page passes `post.language` to the block
+  parser, and core blocks pass it down to inner blocks, so a theme block can
+  scope its queries with `getPosts({ lang: props.language })` or
+  `getTaxTerms(taxonomy, hideEmpty, props.language)`.
+- **hreflang.** One alternate per translation, keyed by `localeTag(slug)`
+  (`tags[slug]`, else the slug), plus `x-default` for the default language.
+- **`LocaleProvider`** (`/i18n`) takes the same `locales` (pass
+  `nextpress.config.locales` from the layout). The locale follows the URL even
+  for a language you have no messages file for yet; only the messages fall back
+  to the default language's. `useLocaleContext()` gives `locale` (the slug, for
+  links) and `tag` (for `Intl.DateTimeFormat`, and it sets `<html lang>`).
+
 ## Developing this package
 
 `npm run typecheck` is not enough: the tarball contents, a real `node_modules` install and `next build` have each broken while tsc passed. Before opening a PR, run:

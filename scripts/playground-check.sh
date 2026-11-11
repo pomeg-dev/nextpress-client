@@ -186,7 +186,17 @@ check /about 200 \
   'hrefLang="fr" href="https://playground.example/fr/a-propos"/>' \
   '<div data-gate="open">' \
   '<div class="container py-4">' \
-  'style="gap:3rem"'
+  'style="gap:3rem"' \
+  'justify-center' \
+  'hrefLang="en-150" href="https://playground.example/eu/about"/>' \
+  'hrefLang="x-default" href="https://playground.example/about"/>'
+# Polylang slugs map to language tags: `eu` must not reach hreflang (it's Basque).
+check_absent /about 'hrefLang="eu"'
+# A page's language picks its before_content_<lang> and reaches every block.
+check /fr/a-propos 200 \
+  "Contenu avant la page, en français." \
+  'data-language="fr"' \
+  "Bonjour depuis le bloc de thème"
 # A Yoast redirect goes straight to the slashless URL (no second 308 hop).
 check_redirect /old-about 308 "https://playground.example/about"
 check /no-such-page 404
