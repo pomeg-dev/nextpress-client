@@ -47,7 +47,6 @@ type error at build time that a real hoisted install does not have.
 
 ```ts
 import { createNextpress } from "@pomeg-dev/nextpress-client";
-import { blocks } from "./blocks.registry.generated";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not set");
@@ -58,19 +57,9 @@ export const nextpress = createNextpress({
   // One secret, shared with the WordPress `nextpress` plugin. The package
   // derives an independent HMAC subkey per purpose (preview-token signing and
   // the revalidate webhook), so a single env var keeps them cryptographically
-  // separate. No fallback — if no secret below is set, preview and revalidate
-  // throw at startup.
+  // separate. No fallback — if it isn't set, preview and revalidate throw.
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
 
-  // Legacy secrets — accepted ALONGSIDE `secret` during migration, so a token
-  // minted by either the old or the new plugin still verifies. Drop these once
-  // the plugin is on the unified secret.
-  previewSecret: process.env.NEXTPRESS_PREVIEW_SECRET,
-  revalidate: process.env.REVALIDATE_SECRET
-    ? { secret: process.env.REVALIDATE_SECRET }
-    : undefined,
-
-  blocks,                                       // generated registry (see below)
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
   // setting. Set it only to override that (e.g. a different canonical domain).
@@ -79,7 +68,6 @@ export const nextpress = createNextpress({
 
 // Ergonomic re-exports for call sites:
 export const { getPosts, getPostByPath, getSettings } = nextpress.data;
-export const BlockParser = nextpress.blocks.BlockParser;
 ```
 
 `nextpress.config.ts` is imported by client components (for data functions), so
@@ -93,11 +81,32 @@ import { nextpress } from "@/nextpress.config";
 // pass the data layer so the sitemap proxy can read the `frontend_url` setting
 export const handlers = createHandlers(nextpress.config, nextpress.data);
 
+// src/nextpress.blocks.ts  (server-only; imported only by modules that render blocks)
+import { nextpress } from "@/nextpress.config";
+import { blocks } from "./blocks.registry.generated";
+export const { BlockParser, BlockRenderer } = nextpress.blocks.register(blocks);
+
 // src/nextpress.preview.ts  (server-only; imported only by preview routes)
 import { createPreviewServer } from "@pomeg-dev/nextpress-client/preview-server";
 import { nextpress } from "@/nextpress.config";
-export const preview = createPreviewServer(nextpress.config, nextpress.blocks.BlockParser);
+import { BlockParser } from "@/nextpress.blocks";
+export const preview = createPreviewServer(nextpress.config, BlockParser);
 ```
+
+**Why blocks get their own file.** `"use client"` theme blocks have to ship to
+the browser, but Next attaches them to every route whose server code reaches the
+registry. The root layout, `robots.ts` and `icon.tsx` all import
+`nextpress.config.ts`, so a registry passed to `createNextpress({ blocks })`
+would put every client block, and its dependencies, in a chunk every page loads
+(Mission 2026: 103 kB to 287 kB First Load JS). Import `nextpress.blocks.ts`
+only where blocks render: the catch-all page, `not-found.tsx`, and the preview
+binding. A route that renders theme blocks without it logs a warning, and the
+blocks fall back. `config.blocks` still works but is deprecated.
+
+That includes block warming: call `nextpress.blocks.warm()` at module scope in
+`nextpress.blocks.ts`, after `register()`, never from the layout. Even a dynamic
+`import("@/nextpress.blocks")` in `layout.tsx` puts the registry back in the
+layout's graph.
 
 ## Secrets
 
@@ -109,14 +118,25 @@ the identical values, so the two sides interoperate without sharing a raw key pe
 feature. There is **no fallback**: if no secret is configured, preview and
 revalidate throw.
 
-Migrating from the old split secrets:
+The WordPress side needs the `nextpress` plugin from commit `45aa4c7` ("Add
+NEXTPRESS_CLIENT_SECRET with derived preview and revalidate keys") or later. It
+reads `NEXTPRESS_CLIENT_SECRET` and sends the `x-nextpress-revalidate-secret`
+header. Revalidate is authenticated now (a shared secret in a header, never the
+query string), and older plugins sent no secret at all, so on an older plugin
+every revalidate request gets a 401. An older plugin also signs preview tokens
+with `NEXTPRESS_PREVIEW_SECRET`, so on that environment keep `previewSecret` set,
+or preview stops working.
 
-- The legacy `previewSecret` and `revalidate.secret` are accepted *alongside*
-  `secret`, so you can set all of them while the plugin flips over, then delete
-  the legacy ones.
-- The plugin must send the derived revalidate header **before** a site relies on
-  it — revalidate is authenticated now (a shared secret in a header, never the
-  query string), so an unauthenticated webhook no longer busts the cache.
+Check the plugin **on each environment** (local, staging, production) before
+dropping the old secrets. A submodule pin shows what's committed, not what's
+deployed.
+
+**Sites that already use the split secrets.** The older
+`NEXTPRESS_PREVIEW_SECRET` (preview) and `REVALIDATE_SECRET` /
+WordPress's `NEXTPRESS_REVALIDATE_SECRET` (revalidate) still work: pass them as
+`previewSecret` and `revalidate: { secret }`. They're accepted *alongside*
+`secret`, so you can set all of them while you switch over, then delete the
+old ones. A new site doesn't need them.
 
 ## Block registry
 
@@ -129,27 +149,22 @@ node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs \
 ```
 
 Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
-pass `blocks` to `createNextpress` (consumer entries override core defaults).
-
-The generated registry is **empty in the browser build**. It's wrapped in
-`typeof window === "undefined"`, which Next replaces at build time. Client
-components import `nextpress.config` for data functions like `getPosts`. Without
-the guard, that import would also compile every server-component block, and its
-dependencies, into the browser bundle.
-
-To override a core block by hand, guard it the same way, in the file where you
-write the `import()`. The bundler includes a module because of the `import()` in
-your source, so a guard anywhere else is too late:
+register it in `src/nextpress.blocks.ts` (see above). Site entries override the
+core defaults, so a hand-written core-block override goes in the same call:
 
 ```ts
-// src/nextpress.config.ts
-blocks: {
+// src/nextpress.blocks.ts
+export const { BlockParser, BlockRenderer } = nextpress.blocks.register({
   ...blocks,
-  ...(typeof window === "undefined"
-    ? { "core/button": () => import("@ui/wordpress/blocks/button") }
-    : {}),
-},
+  "core/button": () => import("@ui/wordpress/blocks/button"),
+});
 ```
+
+The generated registry is also wrapped in `typeof window === "undefined"` (Next
+replaces it at build time), so it's empty in the browser build. That matters
+only for a site still passing `config.blocks`, where a client component that
+imports `nextpress.config` would otherwise compile server-component blocks into
+the browser bundle.
 
 ## Tailwind — the one setup step that isn't obvious
 
@@ -218,6 +233,7 @@ export default nextpress.seo.robots;
 
 // app/[[...slug]]/page.tsx — the whole catch-all as a factory
 import { nextpress } from "@/nextpress.config";
+import "@/nextpress.blocks"; // registers the site's blocks for this route
 import CategoryArchive from "@/ui/category-archive";
 
 const page = nextpress.page.createCatchAllPage({

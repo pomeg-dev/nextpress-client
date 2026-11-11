@@ -8,7 +8,7 @@ import type {
   ParserContext,
 } from "./types";
 import { Fallback } from "./fallback";
-import { getActiveRegistry } from "./registry-store";
+import { getActiveRegistry, warnIfNoSiteBlocks } from "./registry-store";
 
 /**
  * Registry-based block parser. Replaces the boilerplate's `fs` + `process.cwd()`
@@ -71,6 +71,7 @@ async function resolveComponent(
 
   const loader = findLoader(blockName, registry);
   if (!loader) {
+    warnIfNoSiteBlocks(blockName);
     cache.set(blockName, null);
     return null;
   }

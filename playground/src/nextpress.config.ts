@@ -1,5 +1,4 @@
 import { createNextpress } from "@pomeg-dev/nextpress-client";
-import { blocks } from "./blocks.registry.generated";
 
 // Wired the way a real consumer wires it: values from env, nothing hardcoded.
 // The check script sets these to point at the fixture WordPress server.
@@ -13,13 +12,8 @@ export const nextpress = createNextpress({
   // frontendUrl comes from the fixture `frontend_url` setting.
   trailingSlash: false,
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
-  blocks: {
-    ...blocks,
-    // A core-block override, guarded so it stays out of the browser bundle.
-    ...(typeof window === "undefined"
-      ? { "core/quote": () => import("@/blocks/quote") }
-      : {}),
-  },
+  // No `blocks` here: the registry is registered in nextpress.blocks.ts, which
+  // only block-rendering routes import (the root layout imports this file).
   cacheWarmer: { blocks: ["core/paragraph", "core/heading", "acf/demo--hello"] },
   // Non-default spacing, so the check proves config reaches the core blocks.
   coreBlocks: { columnGap: "3rem", groupInnerClassName: "container py-4" },

@@ -39,6 +39,13 @@
       "data": { "greeting": "Hello from the demo theme block" }
     },
     {
+      "id": "block-slider",
+      "blockName": "acf/demo--slider",
+      "innerHTML": "",
+      "innerBlocks": [],
+      "data": {}
+    },
+    {
       "id": "block-unknown",
       "blockName": "acf/not-registered",
       "innerHTML": "<div class=\"fallback\">Fallback rendered unknown block HTML</div>",

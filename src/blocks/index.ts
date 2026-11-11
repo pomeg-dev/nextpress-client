@@ -3,7 +3,7 @@ import type { NextpressContext } from "../config";
 import type { Block } from "../types";
 import { BlockParser as BaseBlockParser, warmRegistry } from "./block-parser";
 import { coreBlocks } from "./core";
-import { setActiveRegistry } from "./registry-store";
+import { getActiveRegistry, setActiveRegistry } from "./registry-store";
 import type { BlockRegistry, ParserContext } from "./types";
 
 export type {
@@ -48,12 +48,32 @@ export interface NextpressBlocks {
    * components that place one inner block at a time.
    */
   BlockRenderer: React.FC<NextpressBlockRendererProps>;
-  /** The merged registry (core defaults with consumer entries layered over). */
+  /**
+   * The merged registry as of instance creation: core defaults plus the
+   * deprecated `config.blocks`. Blocks passed to `register` are not in it.
+   */
   registry: BlockRegistry;
+  /**
+   * Register the site's block registry (theme blocks and core overrides),
+   * merged over the core defaults, and return the bound parser. Call it from
+   * a server-only module that only block-rendering routes import
+   * (`src/nextpress.blocks.ts`), never from `nextpress.config.ts`: Next attaches
+   * every `"use client"` block a module reaches to each route that imports that
+   * module, and the root layout imports `nextpress.config.ts`.
+   *
+   * ```ts
+   * // src/nextpress.blocks.ts
+   * import { nextpress } from "@/nextpress.config";
+   * import { blocks } from "./blocks.registry.generated";
+   * export const { BlockParser, BlockRenderer } = nextpress.blocks.register(blocks);
+   * ```
+   */
+  register: (registry: BlockRegistry) => Pick<NextpressBlocks, "BlockParser" | "BlockRenderer">;
   /**
    * Pre-load block components so they're cached before first render. With no
    * argument it warms `config.cacheWarmer.blocks`; pass an explicit list to
-   * override. Failures are swallowed (a missing block simply isn't warmed).
+   * override. Uses the registry active when it's called, so call it after
+   * `register`. Failures are swallowed (a missing block simply isn't warmed).
    */
   warm: (blockNames?: string[]) => Promise<void>;
 }
@@ -73,7 +93,7 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
   // component (including "use client" blocks), and the registry holds loader
   // functions that cannot cross the server/client boundary. The parser reads it
   // back from the store at render time (see registry-store.ts).
-  setActiveRegistry(registry);
+  setActiveRegistry(registry, !!ctx.blocks);
 
   const BlockParser: React.FC<NextpressBlockParserProps> = ({ blocks, language }) => {
     const parser: ParserContext = {
@@ -87,8 +107,13 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
   const BlockRenderer: React.FC<NextpressBlockRendererProps> = ({ block, language }) =>
     React.createElement(BlockParser, { blocks: block ? [block] : null, language });
 
-  const warm = (blockNames?: string[]) =>
-    warmRegistry(registry, blockNames ?? ctx.cacheWarmer?.blocks ?? []);
+  const register = (siteBlocks: BlockRegistry) => {
+    setActiveRegistry({ ...registry, ...siteBlocks }, true);
+    return { BlockParser, BlockRenderer };
+  };
 
-  return { BlockParser, BlockRenderer, registry, warm };
+  const warm = (blockNames?: string[]) =>
+    warmRegistry(getActiveRegistry(), blockNames ?? ctx.cacheWarmer?.blocks ?? []);
+
+  return { BlockParser, BlockRenderer, registry, register, warm };
 }
