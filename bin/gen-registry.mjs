@@ -122,8 +122,18 @@ function render(entries) {
 // Run \`gen-registry\` again after adding, renaming or removing a theme block.
 import type { BlockRegistry } from "@pomeg-dev/nextpress-client";
 
-export const blocks: BlockRegistry = {
-${lines.join("\n")}${lines.length ? "\n" : ""}};
+// Server-only: blocks render in Server Components. Client components import
+// nextpress.config (for data functions), which imports this file; the guard
+// keeps every theme block and its dependencies out of the browser bundle.
+// Next replaces \`typeof window\` at build time, so the client build sees an
+// empty object and never creates these chunks. That also means this registry
+// (and \`nextpress.blocks.registry\`) is \`{}\` in a client component: by design.
+// Guard hand-written overrides in nextpress.config.ts the same way (README).
+export const blocks: BlockRegistry =
+  typeof window === "undefined"
+    ? {
+${lines.map((l) => "    " + l).join("\n")}${lines.length ? "\n" : ""}      }
+    : {};
 
 export default blocks;
 `;

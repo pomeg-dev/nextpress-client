@@ -7,6 +7,7 @@ export default function Hello({ data, innerBlocks, language }: BlockComponentPro
   return (
     <section data-block="demo--hello" data-language={language}>
       <p>{data?.greeting}</p>
+      <p>Current post: {data?.current_post?.title}</p>
       <nextpress.blocks.BlockParser blocks={innerBlocks} language={language} />
     </section>
   );

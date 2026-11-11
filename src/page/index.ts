@@ -9,5 +9,6 @@ export type {
   CatchAllMainArgs,
   CatchAllSidebarArgs,
   CatchAllAfterArgs,
+  CatchAllWrapArgs,
 } from "./catch-all";
 export { buildMetadata, NOT_FOUND_METADATA } from "./metadata";

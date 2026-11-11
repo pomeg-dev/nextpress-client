@@ -76,11 +76,33 @@ export interface NextpressCacheWarmerConfig {
   blocks?: string[];
 }
 
+/**
+ * Spacing defaults for the core blocks. They used to be hardcoded, and the
+ * values differ by site (boilerplate and Mission 2025: `2rem` and
+ * `container py-8`; Mission 2026: `4rem` and `container py-4`). Override here,
+ * not by forking the core block.
+ */
+export interface NextpressCoreBlocksConfig {
+  /** `core/columns` gap when the block sets none. Default `"2rem"`. */
+  columnGap?: string;
+  /** Class of the inner container of a `core/group` with a background. Default `"container py-8"`. */
+  groupInnerClassName?: string;
+}
+
 export interface NextpressConfig {
   /** WordPress base URL, e.g. `https://cms.example.com`. Required. */
   apiUrl: string;
   /** Public site URL, explicit — no env-precedence guessing. */
   frontendUrl?: string;
+  /**
+   * Mirror of the consumer's `next.config` `trailingSlash`. Default `true`
+   * (boilerplate and Mission 2025): Yoast redirect targets get a trailing slash
+   * and WordPress URLs are left as they come. Set `false` on a site that runs
+   * `trailingSlash: false` (Mission 2026): the package then strips the slash
+   * from redirect targets, canonical, og:url and hreflang URLs, so none of them
+   * points at a URL that Next 308s to its slashless form.
+   */
+  trailingSlash?: boolean;
   /**
    * Unified shared secret (`NEXTPRESS_CLIENT_SECRET`). When set, the package
    * derives per-purpose subkeys from it (HMAC) for preview-token signing and the
@@ -105,6 +127,8 @@ export interface NextpressConfig {
   blocks?: BlockRegistry;
   /** Block names to pre-warm before first render. Omit to warm nothing. */
   cacheWarmer?: NextpressCacheWarmerConfig;
+  /** Spacing defaults for the core blocks (see `NextpressCoreBlocksConfig`). */
+  coreBlocks?: NextpressCoreBlocksConfig;
   /** Google Tag Manager id and page-type resolution. Omit to disable analytics. */
   analytics?: NextpressAnalyticsConfig;
   /** `robots.ts` policy: indexability, extra disallows, sitemap file names. */
@@ -126,6 +150,8 @@ export interface NextpressContext {
   apiUrl: string;
   /** Public site URL, trailing slash stripped. Required by the sitemap proxy. */
   frontendUrl?: string;
+  /** Whether the site's URLs end in a slash (`config.trailingSlash`, default true). */
+  trailingSlash: boolean;
   /** Settings keys eligible to be used as cache tags by `getSettings`. */
   settingsKeys: string[];
   /** Revalidate endpoint secret and extra allowed tags. */
@@ -140,6 +166,8 @@ export interface NextpressContext {
   blocks?: BlockRegistry;
   /** Block names to pre-warm; `nextpress.blocks.warm()` uses this by default. */
   cacheWarmer?: NextpressCacheWarmerConfig;
+  /** Core-block spacing overrides; the blocks apply their own defaults. */
+  coreBlocks?: NextpressCoreBlocksConfig;
   /** Resolved analytics config (GTM id, page-type resolver). */
   analytics?: NextpressAnalyticsConfig;
   /** Resolved SEO config (robots indexability, disallows, sitemap names). */
@@ -168,6 +196,7 @@ export function resolveConfig(config: NextpressConfig): NextpressContext {
   return {
     apiUrl: stripTrailingSlash(config.apiUrl.trim()),
     frontendUrl: config.frontendUrl ? stripTrailingSlash(config.frontendUrl.trim()) : undefined,
+    trailingSlash: config.trailingSlash ?? true,
     settingsKeys,
     revalidate: config.revalidate,
     sitemap: {
@@ -180,6 +209,7 @@ export function resolveConfig(config: NextpressConfig): NextpressContext {
     locales: config.locales,
     blocks: config.blocks,
     cacheWarmer: config.cacheWarmer,
+    coreBlocks: config.coreBlocks,
     analytics: config.analytics,
     seo: config.seo,
   };

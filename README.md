@@ -23,10 +23,12 @@ module.exports = {
 
 The package is published to **GitHub Packages** under the `@pomeg-dev` scope.
 Point that scope at the GitHub registry and authenticate with a token that has
-`read:packages`:
+`read:packages`. Put the `.npmrc` next to the `package.json` you install from:
+in a Nextpress site that's `frontend/`, not the repo root (npm and Vercel's Root
+Directory both run from `frontend/`, so a root `.npmrc` is never read):
 
 ```ini
-# .npmrc (consumer repo root)
+# frontend/.npmrc
 @pomeg-dev:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
@@ -72,6 +74,7 @@ export const nextpress = createNextpress({
   seo: { indexable: process.env.VERCEL_ENV === "production" },
   // frontendUrl is optional — it defaults to the WordPress `frontend_url`
   // setting. Set it only to override that (e.g. a different canonical domain).
+  // trailingSlash: false,  // mirror next.config's `trailingSlash` (default true)
 });
 
 // Ergonomic re-exports for call sites:
@@ -127,6 +130,26 @@ node node_modules/@pomeg-dev/nextpress-client/bin/gen-registry.mjs \
 
 Add it as a `predev` / `prebuild` npm script so the registry can't drift, then
 pass `blocks` to `createNextpress` (consumer entries override core defaults).
+
+The generated registry is **empty in the browser build**. It's wrapped in
+`typeof window === "undefined"`, which Next replaces at build time. Client
+components import `nextpress.config` for data functions like `getPosts`. Without
+the guard, that import would also compile every server-component block, and its
+dependencies, into the browser bundle.
+
+To override a core block by hand, guard it the same way, in the file where you
+write the `import()`. The bundler includes a module because of the `import()` in
+your source, so a guard anywhere else is too late:
+
+```ts
+// src/nextpress.config.ts
+blocks: {
+  ...blocks,
+  ...(typeof window === "undefined"
+    ? { "core/button": () => import("@ui/wordpress/blocks/button") }
+    : {}),
+},
+```
 
 ## Tailwind — the one setup step that isn't obvious
 
@@ -200,6 +223,8 @@ import CategoryArchive from "@/ui/category-archive";
 const page = nextpress.page.createCatchAllPage({
   renderTaxPage: ({ taxonomy, term }) => <CategoryArchive taxonomy={taxonomy} term={term} />,
   // optional per-region overrides: renderBefore / renderMain / renderSidebar / renderAfter
+  // optional wrapper around the whole body, e.g. a password gate:
+  // wrapContent: ({ children, post }) => post?.password ? <PasswordGate password={post.password}>{children}</PasswordGate> : children,
 });
 export default page.Page;
 export const generateMetadata = page.generateMetadata;

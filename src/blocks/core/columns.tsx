@@ -17,7 +17,7 @@ const Columns: React.FC<BlockComponentProps> = ({ parser, language, ...block }) 
 
   const isStackedOnMobile = data?.isStackedOnMobile !== false;
   const verticalAlignment = data?.verticalAlignment;
-  const columnGap = data?.style?.spacing?.blockGap || data?.columnGap || "2rem";
+  const columnGap = data?.style?.spacing?.blockGap || data?.columnGap || parser?.coreBlocks?.columnGap || "2rem";
 
   const getColumnClasses = () => {
     const baseClasses = isStackedOnMobile

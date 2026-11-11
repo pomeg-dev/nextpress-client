@@ -130,17 +130,50 @@ check_absent() {
   fi
 }
 
+# check_redirect <path> <expected status> <expected Location>
+check_redirect() {
+  local got
+  got="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$app_url$1")"
+  if [ "$got" != "$2 $3" ]; then
+    echo "FAIL $1: got \"$got\", want \"$2 $3\""
+    failures=$((failures + 1))
+  else
+    echo "ok   $1 ($2 -> $3)"
+  fi
+}
+
 check / 200 \
   "Playground home" \
   'href="/about"' \
   "Hello from the demo theme block" \
   "Inner block rendered by the theme block." \
   "Fallback rendered unknown block HTML" \
+  "Current post: <!-- -->Home" \
   '<link rel="canonical" href="https://playground.example"/>' \
   '<meta property="og:url" content="https://playground.example"/>' \
   '"@id":"https://playground.example/"'
 check_absent / "127.0.0.1:$fixture_port"
-check /about 200 "About page inside a core group."
+# Theme blocks render on the server. A client component importing the config
+# instance must not drag them (and their dependencies) into the browser bundle.
+if grep -rqF -e "Current post: " -e "Quote override: " "$pg/.next/static"; then
+  echo "FAIL client bundle contains block code (demo hello block or core/quote override)"
+  failures=$((failures + 1))
+else
+  echo "ok   client bundle has no theme-block or override code"
+fi
+# trailingSlash: false strips the slash from canonical, og:url and hreflang;
+# Polylang translations become hreflang alternates; wrapContent wraps the body;
+# config.coreBlocks sets the group-background and columns-gap spacing.
+check /about 200 \
+  "About page inside a core group." \
+  '<link rel="canonical" href="https://playground.example/about"/>' \
+  '<meta property="og:url" content="https://playground.example/about"/>' \
+  'hrefLang="fr" href="https://playground.example/fr/a-propos"/>' \
+  '<div data-gate="open">' \
+  '<div class="container py-4">' \
+  'style="gap:3rem"'
+# A Yoast redirect goes straight to the slashless URL (no second 308 hop).
+check_redirect /old-about 308 "https://playground.example/about"
 check /no-such-page 404
 # A WordPress failure is a server error, never a cached 404.
 check /outage 500
