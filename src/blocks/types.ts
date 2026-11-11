@@ -1,5 +1,6 @@
 import type React from "react";
 import type { Block } from "../types";
+import type { NextpressCoreBlocksConfig } from "../config";
 
 /**
  * The context the parser threads down through every block, including inner
@@ -17,6 +18,8 @@ export interface ParserContext {
   apiUrl: string;
   /** Polylang locale for this render, threaded to every block (design rule 9). */
   language?: string;
+  /** Core-block spacing overrides from `config.coreBlocks` (plain strings, so serializable). */
+  coreBlocks?: NextpressCoreBlocksConfig;
 }
 
 /**

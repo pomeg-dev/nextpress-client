@@ -76,6 +76,19 @@ export interface NextpressCacheWarmerConfig {
   blocks?: string[];
 }
 
+/**
+ * Spacing defaults for the core blocks. They used to be hardcoded, and the
+ * values differ by site (boilerplate and Mission 2025: `2rem` and
+ * `container py-8`; Mission 2026: `4rem` and `container py-4`). Override here,
+ * not by forking the core block.
+ */
+export interface NextpressCoreBlocksConfig {
+  /** `core/columns` gap when the block sets none. Default `"2rem"`. */
+  columnGap?: string;
+  /** Class of the inner container of a `core/group` with a background. Default `"container py-8"`. */
+  groupInnerClassName?: string;
+}
+
 export interface NextpressConfig {
   /** WordPress base URL, e.g. `https://cms.example.com`. Required. */
   apiUrl: string;
@@ -114,6 +127,8 @@ export interface NextpressConfig {
   blocks?: BlockRegistry;
   /** Block names to pre-warm before first render. Omit to warm nothing. */
   cacheWarmer?: NextpressCacheWarmerConfig;
+  /** Spacing defaults for the core blocks (see `NextpressCoreBlocksConfig`). */
+  coreBlocks?: NextpressCoreBlocksConfig;
   /** Google Tag Manager id and page-type resolution. Omit to disable analytics. */
   analytics?: NextpressAnalyticsConfig;
   /** `robots.ts` policy: indexability, extra disallows, sitemap file names. */
@@ -151,6 +166,8 @@ export interface NextpressContext {
   blocks?: BlockRegistry;
   /** Block names to pre-warm; `nextpress.blocks.warm()` uses this by default. */
   cacheWarmer?: NextpressCacheWarmerConfig;
+  /** Core-block spacing overrides; the blocks apply their own defaults. */
+  coreBlocks?: NextpressCoreBlocksConfig;
   /** Resolved analytics config (GTM id, page-type resolver). */
   analytics?: NextpressAnalyticsConfig;
   /** Resolved SEO config (robots indexability, disallows, sitemap names). */
@@ -192,6 +209,7 @@ export function resolveConfig(config: NextpressConfig): NextpressContext {
     locales: config.locales,
     blocks: config.blocks,
     cacheWarmer: config.cacheWarmer,
+    coreBlocks: config.coreBlocks,
     analytics: config.analytics,
     seo: config.seo,
   };

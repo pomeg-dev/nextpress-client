@@ -15,6 +15,8 @@ export const nextpress = createNextpress({
   secret: process.env.NEXTPRESS_CLIENT_SECRET,
   blocks,
   cacheWarmer: { blocks: ["core/paragraph", "core/heading", "acf/demo--hello"] },
+  // Non-default spacing, so the check proves config reaches the core blocks.
+  coreBlocks: { columnGap: "3rem", groupInnerClassName: "container py-4" },
   seo: {
     indexable: true,
     sitemaps: ["sitemap.xml", "page-sitemap.xml"],

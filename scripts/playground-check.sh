@@ -162,13 +162,16 @@ else
   echo "ok   client bundle has no theme-block code"
 fi
 # trailingSlash: false strips the slash from canonical, og:url and hreflang;
-# Polylang translations become hreflang alternates; wrapContent wraps the body.
+# Polylang translations become hreflang alternates; wrapContent wraps the body;
+# config.coreBlocks sets the group-background and columns-gap spacing.
 check /about 200 \
   "About page inside a core group." \
   '<link rel="canonical" href="https://playground.example/about"/>' \
   '<meta property="og:url" content="https://playground.example/about"/>' \
   'hrefLang="fr" href="https://playground.example/fr/a-propos"/>' \
-  '<div data-gate="open">'
+  '<div data-gate="open">' \
+  '<div class="container py-4">' \
+  'style="gap:3rem"'
 # A Yoast redirect goes straight to the slashless URL (no second 308 hop).
 check_redirect /old-about 308 "https://playground.example/about"
 check /no-such-page 404

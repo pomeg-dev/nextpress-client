@@ -61,7 +61,7 @@ const Group: React.FC<BlockComponentProps> = ({ parser, language, ...block }) =>
                 : `var(--color-${backgroundColor})`,
           }}
         >
-          <div className="container py-8">
+          <div className={parser?.coreBlocks?.groupInnerClassName ?? "container py-8"}>
             {parser && (
               <BlockParser blocks={innerBlocks} parser={parser} language={language} />
             )}

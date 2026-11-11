@@ -79,6 +79,7 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
     const parser: ParserContext = {
       apiUrl: ctx.apiUrl,
       language: language ?? ctx.locales?.default,
+      coreBlocks: ctx.coreBlocks,
     };
     return React.createElement(BaseBlockParser, { blocks, parser });
   };
