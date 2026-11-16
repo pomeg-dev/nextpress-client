@@ -88,7 +88,9 @@ export function buildMetadata(args: {
   if (yoast.robots) {
     yoastRobots = Object.values(yoast.robots).join(", ");
   }
-  const robots = String(blogPublic) === "0" ? "noindex, nofollow" : yoastRobots;
+  // Only noindex when WordPress explicitly discourages search engines
+  // ("0", 0 or false). A missing value falls back to Yoast.
+  const robots = ["0", "false"].includes(String(blogPublic)) ? "noindex, nofollow" : yoastRobots;
 
   return {
     title: yoast.title,
