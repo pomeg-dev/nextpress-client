@@ -1,5 +1,11 @@
 # @pomeg-dev/nextpress-client
 
+## 0.5.0
+
+### Minor Changes
+
+- 99e1bb5: `core/image` can derive `sizes` from the block's alignment. Set `coreBlocks.imageSizes` (`full`, `wide`, `content`) in `createNextpress` config; a block's own `width` (px) caps the `content` value. Alignments with no entry keep the previous `sizes` string, so existing sites are unchanged until they opt in.
+
 ## 0.4.3
 
 ### Patch Changes
