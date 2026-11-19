@@ -63,6 +63,7 @@ export function createBlocksSchemaHandler(
     try {
       const fieldsJsonContent = await fs.readFile(fieldsJsonPath, "utf-8");
       fields = JSON.parse(fieldsJsonContent);
+      fields = await resolveFieldRefs(fields, theme);
     } catch {
       // No fields.json (or unreadable): report the block with no fields.
     }
@@ -72,6 +73,46 @@ export function createBlocksSchemaHandler(
       blockName: path.basename(file),
       fields,
     };
+  }
+
+  /**
+   * Expand `{ "$ref": "name" }` entries by inlining
+   * `<themesDir>/<theme>/_partials/<name>.json` (one field or an array of
+   * fields), so repeated field groups live in one place.
+   */
+  async function loadPartial(theme: string, name: string): Promise<unknown> {
+    // Refs are file names, not paths: keep them inside the theme's _partials dir.
+    if (path.basename(name) !== name) {
+      console.error(`Invalid field $ref "${name}" for theme "${theme}"`);
+      return null;
+    }
+    try {
+      const content = await fs.readFile(
+        path.join(themesDirectory, theme, "_partials", `${name}.json`),
+        "utf-8"
+      );
+      return JSON.parse(content);
+    } catch (error) {
+      console.error(`Unable to resolve field $ref "${name}" for theme "${theme}":`, error);
+      return null;
+    }
+  }
+
+  async function resolveFieldRefs(fields: BlockFields[], theme: string): Promise<BlockFields[]> {
+    if (!Array.isArray(fields)) return fields;
+
+    const resolved: BlockFields[] = [];
+    for (const field of fields) {
+      const ref = (field as { $ref?: unknown } | null)?.$ref;
+      if (typeof ref === "string") {
+        const partial = await loadPartial(theme, ref);
+        if (Array.isArray(partial)) resolved.push(...(partial as BlockFields[]));
+        else if (partial) resolved.push(partial as BlockFields);
+      } else {
+        resolved.push(field);
+      }
+    }
+    return resolved;
   }
 
   async function safelyGetThemeBlocks(theme: string): Promise<SchemaBlock[]> {

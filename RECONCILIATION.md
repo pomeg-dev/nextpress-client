@@ -36,7 +36,7 @@ This is the brief for building `nextpress-client` v1. For every frontend `src/` 
 | File | B | 25 | 26 | Canonical / action |
 | :-- | :-- | :-- | :-- | :-- |
 | `app/api/revalidate/route.ts` | ✓ | Δ | Δ | [x] **B** (synchronous) + header-secret auth. Allowed tags: `posts`, `sitemap`, `taxonomy`, `form`, plus `config.revalidate.extraTags` |
-| `app/api/blocks/route.ts` | ✓ | Δ | Δ | [x] **`nextpress.handlers.blocksSchema({ themesDir })`.** The field-schema introspection still reads `fs`, but the absolute `themes/` dir is injected by the consumer's one-line route — the package never calls `process.cwd()` itself (design rule 3/5). Consumer route reduced to one line |
+| `app/api/blocks/route.ts` | ✓ | Δ | Δ | [x] **`nextpress.handlers.blocksSchema({ themesDir })`.** The field-schema introspection still reads `fs`, but the absolute `themes/` dir is injected by the consumer's one-line route — the package never calls `process.cwd()` itself (design rule 3/5). Consumer route reduced to one line. **`$ref` field partials** (`themes/<theme>/_partials/<name>.json`, boiler `3c7b52df`) are resolved too |
 | `app/api/sitemap-proxy/[...slug]/route.ts` | ✓ | Δ | Δ | [x] **Merged:** 25's `https?://` hostname regex (Yoast emits http URLs) · cache configurable via `config.sitemap`, defaulting to the projects' `300/3600` (decision #4) · frontend URL now explicit `config.frontendUrl`, no env guessing (decision #1) |
 | `app/api/file-proxy/route.ts` | — | — | Δ | [x] **26** (new): adopted (shares host-allowlist with video-proxy) |
 | `app/api/draft/route.ts`, `app/api/video-proxy/route.ts` | ✓ | = | = | [x] As-is (factories; `apiUrl` injected). *(Note: no `health/route.ts` actually exists in any source.)* |
