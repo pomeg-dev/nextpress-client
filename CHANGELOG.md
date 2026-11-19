@@ -1,5 +1,11 @@
 # @pomeg-dev/nextpress-client
 
+## 0.4.2
+
+### Patch Changes
+
+- 15fcc1b: `<main>` now has ID set.
+
 ## 0.4.1
 
 ### Patch Changes
