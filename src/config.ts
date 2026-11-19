@@ -103,6 +103,20 @@ export interface NextpressCoreBlocksConfig {
   columnGap?: string;
   /** Class of the inner container of a `core/group` with a background. Default `"container py-8"`. */
   groupInnerClassName?: string;
+  /**
+   * `sizes` for `core/image`, chosen by the block's alignment. Each key is a
+   * full `sizes` string (e.g. `"(min-width: 1080px) 1080px, 100vw"`). An
+   * alignment with no entry keeps the legacy
+   * `"(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"`.
+   */
+  imageSizes?: {
+    /** `align: "full"`. */
+    full?: string;
+    /** `align: "wide"`. */
+    wide?: string;
+    /** Default, left, right and center: the content column. */
+    content?: string;
+  };
 }
 
 export interface NextpressConfig {
