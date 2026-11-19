@@ -1,5 +1,11 @@
 # @pomeg-dev/nextpress-client
 
+## 0.4.3
+
+### Patch Changes
+
+- fe54fad: `handlers.blocksSchema` resolves `{ "$ref": "name" }` field entries from `<themesDir>/<theme>/_partials/<name>.json` again (dropped in the original extraction). Ref names containing path separators are rejected.
+
 ## 0.4.2
 
 ### Patch Changes
