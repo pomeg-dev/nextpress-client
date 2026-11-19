@@ -3,6 +3,8 @@ import Image from "next/image";
 import Parser, { domToReact, HTMLReactParserOptions } from "html-react-parser";
 import type { BlockComponentProps } from "../types";
 
+const LEGACY_SIZES = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw";
+
 const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...block }) => {
   // Extract dimensions from block data or an inline style attribute.
   const getImageDimensions = (styleString?: string) => {
@@ -27,6 +29,21 @@ const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...bl
     if (!height) height = 600;
 
     return { width, height };
+  };
+
+  // `sizes` by alignment, from `config.coreBlocks.imageSizes`. The block's own
+  // `width` (px) caps the content-column value when it is smaller.
+  const getSizes = (figureClass = "") => {
+    const configured = parser?.coreBlocks?.imageSizes;
+    const align =
+      block.data?.align ||
+      (/\balignfull\b/.test(figureClass) ? "full" : /\balignwide\b/.test(figureClass) ? "wide" : "");
+    if (align === "full") return configured?.full ?? LEGACY_SIZES;
+    if (align === "wide") return configured?.wide ?? LEGACY_SIZES;
+    const content = configured?.content;
+    if (!content) return LEGACY_SIZES;
+    const px = parseInt(String(block.data?.width ?? "").replace("px", ""));
+    return px > 0 ? `(min-width: ${px}px) ${px}px, ${content}` : content;
   };
 
   const options: HTMLReactParserOptions = {
@@ -65,7 +82,7 @@ const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...bl
                   height: block.data?.height || "auto",
                 }}
                 priority={false}
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                sizes={getSizes(figureNode.attribs?.class)}
               />
               {figcaptionElement && (
                 <figcaption className={figcaptionElement.attribs?.class || ""}>
@@ -101,7 +118,7 @@ const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...bl
               height: block.data?.height || "auto",
             }}
             priority={false}
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            sizes={getSizes(className)}
           />
         );
       }
