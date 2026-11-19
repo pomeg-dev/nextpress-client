@@ -6,15 +6,17 @@ import type { BlockComponentProps } from "../types";
 const LEGACY_SIZES = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw";
 
 const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...block }) => {
-  // Extract dimensions from block data or an inline style attribute.
+  // Intrinsic dimensions for next/image. Gutenberg only writes width/height on
+  // the <img> for resized images, so the attachment's own size (added to the
+  // block data by the plugin as naturalWidth/naturalHeight) gives the ratio.
+  // Both values are always set together: next/image warns when only one is.
   const getImageDimensions = (styleString?: string) => {
-    let width = 0;
-    let height = 0;
-
-    if (block.data?.width && block.data?.height) {
-      width = parseInt(block.data.width.replace("px", ""));
-      height = block.data.height === "auto" ? 0 : parseInt(block.data.height.replace("px", ""));
-    }
+    const toPx = (value: unknown) => {
+      const n = parseInt(String(value ?? "").replace("px", ""));
+      return n > 0 ? n : 0;
+    };
+    let width = toPx(block.data?.width);
+    let height = toPx(block.data?.height);
 
     if (!width && styleString) {
       const widthMatch = styleString.match(/width:\s*(\d+)px/);
@@ -24,11 +26,16 @@ const ImageComponent: React.FC<BlockComponentProps> = ({ parser, language, ...bl
       if (heightMatch) height = parseInt(heightMatch[1]);
     }
 
-    // Default fallback dimensions for next/image's intrinsic ratio.
-    if (!width) width = 800;
-    if (!height) height = 600;
+    if (width && height) return { width, height };
 
-    return { width, height };
+    const naturalWidth = toPx(block.data?.naturalWidth);
+    const naturalHeight = toPx(block.data?.naturalHeight);
+    // Ratio from the attachment, else the 800x600 default.
+    const ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 600 / 800;
+
+    if (width) return { width, height: Math.round(width * ratio) };
+    if (naturalWidth && naturalHeight) return { width: naturalWidth, height: naturalHeight };
+    return { width: 800, height: 600 };
   };
 
   // `sizes` by alignment, from `config.coreBlocks.imageSizes`. The block's own
