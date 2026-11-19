@@ -218,6 +218,7 @@ export function createPage(
           data-cpt={post?.type?.id || "page"}
           data-pageurl={post?.slug?.slug || "/"}
           data-postid={post?.id || 0}
+          id="main"
         >
           {/* Stamp `data.current_post` on each block, as before/after/sidebar
               content already gets: post-aware blocks (hero, related posts) read it. */}
