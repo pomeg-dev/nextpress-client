@@ -1,5 +1,11 @@
 # @pomeg-dev/nextpress-client
 
+## 0.6.1
+
+### Patch Changes
+
+- 144bafa: Page preview: wrap the rendered blocks in `<main id="main" class="no-sidebar">`, matching the live catch-all page, so base styles scoped to `main` apply in the editor preview.
+
 ## 0.6.0
 
 ### Minor Changes
