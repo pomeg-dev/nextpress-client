@@ -59,7 +59,12 @@ export function createPreviewSurfaces(
     if (!previewApi.isAuthorized(token, post)) {
       throw new Error("Unauthorized preview render");
     }
-    return <BlockParser blocks={(blocks ?? []) as never} />;
+    // Same wrapper as the live catch-all page, so `main`-scoped base styles apply.
+    return (
+      <main className="no-sidebar" data-cpt="page" data-pageurl="page-preview" data-postid={post} id="main">
+        <BlockParser blocks={(blocks ?? []) as never} />
+      </main>
+    );
   }
 
   async function BlockPreviewPage({ searchParams }: { searchParams: SearchParams }) {
