@@ -51,6 +51,11 @@ export interface CatchAllRenderArgs {
   afterContent: any[];
   /** Sidebar blocks, or `null` when there is no sidebar. */
   sidebarContent: any[] | null;
+  /**
+   * The template's own before-content (e.g. the post hero) when
+   * `templateBeforeInMain` is on, else `[]`. Already removed from `beforeContent`.
+   */
+  leadContent: any[];
   /** Parsed Yoast JSON-LD schema, or `null`. */
   schema: any;
   /** Whether the request resolved to a taxonomy archive page. */
@@ -78,6 +83,11 @@ export interface CatchAllBeforeArgs {
 export interface CatchAllMainArgs {
   post: any;
   hasSidebar: boolean;
+  /**
+   * Template before-content (post hero, h1) to render first inside `<main>`.
+   * Empty unless `templateBeforeInMain` is on.
+   */
+  leadContent: any[];
   /** The page's language, for `<BlockParser language>` (design rule 9). */
   language?: string;
 }
@@ -116,6 +126,14 @@ export interface CatchAllPageOptions {
    * post's blocks. Return your own `<main>` to change the markup/classes.
    */
   renderMain?: (args: CatchAllMainArgs) => React.ReactNode;
+  /**
+   * Render the template's own before-content (Templates → Before Content, e.g.
+   * the post hero holding the `<h1>`) as the first child of `<main>` instead of
+   * before it, so the skip link and landmark include it. The settings header and
+   * site-wide blocks stay outside. Default `false` (markup unchanged; planned to
+   * become the default in the next major).
+   */
+  templateBeforeInMain?: boolean;
   /**
    * Override just the sidebar region (only rendered when the post has sidebar
    * content and it isn't disabled). Default renders `<aside class="sidebar">`.
@@ -211,7 +229,7 @@ export function createPage(
       return <BlockParser blocks={beforeContent} language={language} />;
     }
 
-    function defaultMain({ post, hasSidebar, language }: CatchAllMainArgs): React.ReactNode {
+    function defaultMain({ post, hasSidebar, leadContent, language }: CatchAllMainArgs): React.ReactNode {
       return (
         <main
           className={hasSidebar ? undefined : "no-sidebar"}
@@ -220,6 +238,7 @@ export function createPage(
           data-postid={post?.id || 0}
           id="main"
         >
+          {leadContent.length > 0 && <BlockParser blocks={leadContent} language={language} />}
           {/* Stamp `data.current_post` on each block, as before/after/sidebar
               content already gets: post-aware blocks (hero, related posts) read it. */}
           {post?.content && (
@@ -255,6 +274,7 @@ export function createPage(
         beforeContent,
         afterContent,
         sidebarContent,
+        leadContent,
         schema,
         isTaxPage,
         taxonomy,
@@ -280,11 +300,11 @@ export function createPage(
             )
           ) : hasSidebar ? (
             <section className="content-sidebar container">
-              {renderMain({ post, hasSidebar: true, language })}
+              {renderMain({ post, hasSidebar: true, leadContent, language })}
               {renderSidebar({ sidebarContent: sidebarContent as any[], post, language })}
             </section>
           ) : (
-            renderMain({ post, hasSidebar: false, language })
+            renderMain({ post, hasSidebar: false, leadContent, language })
           )}
           {renderAfter({ afterContent, post, language })}
         </>
@@ -387,8 +407,22 @@ export function createPage(
       }
 
       // Merge page blocks with the settings-level before/after content.
+      const templateBefore: any[] = post?.template?.before_content?.length
+        ? post.template.before_content
+        : [];
+      const isHeaderFooter = (b: any) => /header|footer/i.test(b?.blockName ?? "");
+      let leadContent: any[] = [];
+      let outsideBefore = templateBefore;
+      if (options.templateBeforeInMain) {
+        // Header/footer overrides still replace the settings ones, outside <main>.
+        outsideBefore = templateBefore.filter(isHeaderFooter);
+        leadContent = additionalPostData(
+          templateBefore.filter((b) => !isHeaderFooter(b)),
+          post as any
+        );
+      }
       const beforeContent = parseTemplateBlocks(
-        post?.template?.before_content?.length ? post.template.before_content : [],
+        outsideBefore,
         defaultBefore,
         post as any,
         true
@@ -401,7 +435,7 @@ export function createPage(
 
       const disableSidebar = post?.acf_data?.disable_sidebar || false;
       let sidebarContent: any[] | null = null;
-      if (post?.template?.sidebar_content && !disableSidebar) {
+      if (post?.template?.sidebar_content?.length && !disableSidebar) {
         sidebarContent = additionalPostData(post.template.sidebar_content, post as any);
       }
 
@@ -410,6 +444,7 @@ export function createPage(
         beforeContent,
         afterContent,
         sidebarContent,
+        leadContent,
         schema,
         isTaxPage,
         taxonomy,
@@ -464,11 +499,12 @@ export function createPage(
         });
 
         return (allPosts as any[])
-          .filter((post) => post.slug?.full_path)
-          .map((post) => ({
-            slug: Array.isArray(post.slug.full_path)
-              ? post.slug.full_path
-              : post.slug.full_path.split("/").filter(Boolean),
+          .map((post) => post.full_path ?? post.slug?.full_path)
+          .filter(Boolean)
+          .map((fullPath) => ({
+            slug: Array.isArray(fullPath)
+              ? fullPath
+              : String(fullPath).split("/").filter(Boolean),
           }));
       } catch (error) {
         console.error("[nextpress] Error generating static params:", error);
