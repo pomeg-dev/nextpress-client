@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { NextpressContext } from "../config";
 import { resolveFrontendUrl, warnMissingFrontendUrl } from "../utils/url";
+import { localizeUrlsInText, slugForHost, type LocaleDomains } from "../i18n/localize-url";
+import { createLocaleUrlsResolver } from "../i18n/locale-urls";
 
 /** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
 type GetSettings = (keys: string[]) => Promise<any>;
@@ -10,6 +12,87 @@ const ACCEPT = "application/xml, text/xml, */*";
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Rewrite a Yoast sitemap from the WordPress host to the frontend host, keeping
+ * media and admin URLs on WordPress. Pure, so it can be tested in isolation.
+ */
+export function replaceWordPressUrls(
+  content: string,
+  wordpressUrl: string,
+  frontendUrl: string
+): string {
+  // Match the WordPress host under either protocol, so http and https URLs in
+  // the sitemap are both rewritten.
+  const hostnameRegex = new RegExp(
+    `https?://${escapeRegExp(wordpressUrl.replace(/^https?:\/\//, ""))}`,
+    "g"
+  );
+
+  let updated = content;
+
+  // Remove XSL stylesheet references to prevent CORS issues.
+  updated = updated.replace(/<\?xml-stylesheet[^>]*\?>/gi, "");
+
+  // Replace the WordPress domain with the frontend domain.
+  updated = updated.replace(hostnameRegex, frontendUrl);
+
+  // Keep WordPress URLs for media files and admin resources.
+  updated = updated.replace(
+    new RegExp(`${escapeRegExp(frontendUrl)}/wp-content/`, "g"),
+    `${wordpressUrl}/wp-content/`
+  );
+
+  const wordpressOnlyPaths = ["/wp-admin/", "/wp-includes/", "/wp-json/"];
+  wordpressOnlyPaths.forEach((p) => {
+    updated = updated.replace(
+      new RegExp(`${escapeRegExp(frontendUrl)}${p}`, "g"),
+      `${wordpressUrl}${p}`
+    );
+  });
+
+  return updated;
+}
+
+/**
+ * Split a (frontend-rewritten) sitemap by host for per-locale domains, so each
+ * URL is listed on exactly one host:
+ * - on a mapped host (`hostSlug`), keep only that language's `<url>` entries,
+ *   moved to its origin, and point sitemap-index entries at that origin;
+ * - on the default host, drop the mapped languages' `<url>` entries.
+ * No map → unchanged.
+ */
+export function localizeSitemap(
+  xml: string,
+  domains: LocaleDomains | null | undefined,
+  defaultOrigin: string,
+  hostSlug: string | null
+): string {
+  if (!domains || !defaultOrigin) return xml;
+  const base = defaultOrigin.replace(/\/+$/, "");
+
+  const slugOfLoc = (loc: string): string | null => {
+    for (const slug of Object.keys(domains)) {
+      if (new RegExp(`^${escapeRegExp(`${base}/${slug}`)}(?:[/?#]|$)`).test(loc)) return slug;
+    }
+    return null;
+  };
+
+  let out = xml.replace(/<url(?:\s[^>]*)?>[\s\S]*?<\/url>\s*/g, (entry) => {
+    const loc = /<loc>\s*([^<]*?)\s*<\/loc>/.exec(entry)?.[1] ?? "";
+    const slug = slugOfLoc(loc);
+    return (hostSlug ? slug === hostSlug : slug === null) ? entry : "";
+  });
+
+  if (hostSlug) {
+    const origin = domains[hostSlug];
+    out = localizeUrlsInText(out, { [hostSlug]: origin }, base);
+    out = out.replace(/<sitemap(?:\s[^>]*)?>[\s\S]*?<\/sitemap>/g, (entry) =>
+      entry.split(`${base}/`).join(`${origin}/`)
+    );
+  }
+  return out;
 }
 
 /**
@@ -29,39 +112,7 @@ function escapeRegExp(value: string): string {
 export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: GetSettings) {
   const wordpressUrl = ctx.apiUrl;
   const { cacheMaxAge, staleWhileRevalidate } = ctx.sitemap;
-
-  // Match the WordPress host under either protocol, so http and https URLs in
-  // the sitemap are both rewritten.
-  const hostnameRegex = new RegExp(
-    `https?://${escapeRegExp(wordpressUrl.replace(/^https?:\/\//, ""))}`,
-    "g"
-  );
-
-  function replaceWordPressUrls(content: string, frontendUrl: string): string {
-    let updated = content;
-
-    // Remove XSL stylesheet references to prevent CORS issues.
-    updated = updated.replace(/<\?xml-stylesheet[^>]*\?>/gi, "");
-
-    // Replace the WordPress domain with the frontend domain.
-    updated = updated.replace(hostnameRegex, frontendUrl);
-
-    // Keep WordPress URLs for media files and admin resources.
-    updated = updated.replace(
-      new RegExp(`${escapeRegExp(frontendUrl)}/wp-content/`, "g"),
-      `${wordpressUrl}/wp-content/`
-    );
-
-    const wordpressOnlyPaths = ["/wp-admin/", "/wp-includes/", "/wp-json/"];
-    wordpressOnlyPaths.forEach((p) => {
-      updated = updated.replace(
-        new RegExp(`${escapeRegExp(frontendUrl)}${p}`, "g"),
-        `${wordpressUrl}${p}`
-      );
-    });
-
-    return updated;
-  }
+  const localeUrls = createLocaleUrlsResolver(ctx, getSettings);
 
   function buildWordPressSitemapUrl(slug: string[]): string {
     if (!slug || slug.length === 0) {
@@ -92,6 +143,15 @@ export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: G
       frontendUrl = request.nextUrl.origin;
       warnMissingFrontendUrl("handlers.sitemapProxy", "Rewriting sitemap URLs to the request origin.");
     }
+
+    // Per-locale domains: which language's host this request arrived on.
+    const { domains } = await localeUrls();
+    const hostSlug = domains
+      ? slugForHost(
+          request.headers.get("x-forwarded-host") ?? request.headers.get("host"),
+          domains
+        )
+      : null;
 
     const upstreamUrl = buildWordPressSitemapUrl(slug);
 
@@ -146,7 +206,12 @@ export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: G
         throw new Error("Upstream response was not XML");
       }
 
-      const processedContent = replaceWordPressUrls(content, frontendUrl);
+      const processedContent = localizeSitemap(
+        replaceWordPressUrls(content, wordpressUrl, frontendUrl),
+        domains,
+        frontendUrl,
+        hostSlug
+      );
 
       return new NextResponse(processedContent, {
         status: 200,
@@ -164,7 +229,7 @@ export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: G
 <!-- Fallback sitemap due to error: ${errorMessage} -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>${frontendUrl}</loc>
+    <loc>${hostSlug && domains ? domains[hostSlug] : frontendUrl}</loc>
     <lastmod>${new Date().toISOString()}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>

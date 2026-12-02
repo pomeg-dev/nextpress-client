@@ -3,7 +3,17 @@
 
 export {
   BASE_SETTINGS_KEYS,
+  LOCALE_DOMAINS_KEY,
   generateSettingsKeys,
   resolveLocalizedSetting,
 } from "./settings-keys";
 export { localeTag, hreflangCodes } from "./locale-tag";
+export {
+  parseLocaleDomains,
+  resolveLocaleDomains,
+  localizeUrl,
+  localizeUrlsInText,
+  localizeLanguages,
+  originForLanguage,
+} from "./localize-url";
+export type { LocaleDomains, LocalizeUrlOptions } from "./localize-url";

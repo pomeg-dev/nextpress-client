@@ -1,6 +1,7 @@
 import type React from "react";
 import type { Block } from "../types";
 import type { NextpressCoreBlocksConfig } from "../config";
+import type { LocaleDomains } from "../i18n/localize-url";
 
 /**
  * The context the parser threads down through every block, including inner
@@ -20,6 +21,23 @@ export interface ParserContext {
   language?: string;
   /** Core-block spacing overrides from `config.coreBlocks` (plain strings, so serializable). */
   coreBlocks?: NextpressCoreBlocksConfig;
+  /** Per-locale domain map (see `localizeUrl`); absent when the feature is off. */
+  domains?: LocaleDomains;
+  /** The default origin, set alongside `domains`. */
+  defaultOrigin?: string;
+}
+
+/**
+ * `linkFilter` options for a block: the threaded language plus the domain map.
+ * `undefined` when the feature is off, so `linkFilter` output is unchanged.
+ */
+export function linkOptions(parser: ParserContext | undefined, language?: string) {
+  if (!parser?.domains) return undefined;
+  return {
+    domains: parser.domains,
+    defaultOrigin: parser.defaultOrigin,
+    language: language ?? parser.language,
+  };
 }
 
 /**

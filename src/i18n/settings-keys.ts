@@ -23,6 +23,9 @@ export const BASE_SETTINGS_KEYS = [
   "blog_public",
 ] as const;
 
+/** WordPress setting holding the per-locale domain map (see `locales.domains`). */
+export const LOCALE_DOMAINS_KEY = "locale_domains";
+
 /** Base keys that have per-locale variants (`before_content_<locale>`, …). */
 const LOCALIZED_BASE_KEYS = ["before_content", "after_content"] as const;
 
@@ -43,6 +46,8 @@ export function generateSettingsKeys(config: NextpressConfig): string[] {
       keys.push(`${base}_${locale}`);
     }
   }
+  // The per-locale domain map, so saving it in WordPress revalidates.
+  if (config.locales) keys.push(LOCALE_DOMAINS_KEY);
 
   keys.push(...(config.settings?.extraKeys ?? []));
 

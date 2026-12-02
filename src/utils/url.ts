@@ -8,6 +8,8 @@
  * URL means "don't rewrite", never a silent env fallback.
  */
 
+import { localizeUrl, type LocalizeUrlOptions } from "../i18n/localize-url";
+
 type urlString = string;
 
 export function getLastPath(urlString: urlString): string {
@@ -78,10 +80,13 @@ export function getBaseURL(url: string): string {
  *
  * @param linkUrl The URL to filter. `undefined` yields `"#"`.
  * @param apiUrl  The WordPress base URL to strip. Omit to skip rewriting.
+ * @param options Per-locale domains (see `localizeUrl`): with a map, links are
+ *                moved to the origin that serves them. Omit for today's output.
  */
 export function linkFilter(
   linkUrl: string | URL | undefined,
-  apiUrl?: string
+  apiUrl?: string,
+  options?: LocalizeUrlOptions
 ): string {
   if (!linkUrl) return "#";
 
@@ -102,5 +107,6 @@ export function linkFilter(
   }
 
   // 26: normalise the result's trailing slash.
-  return stripTrailingSlash(newLinkUrl);
+  const filtered = stripTrailingSlash(newLinkUrl);
+  return options?.domains ? localizeUrl(filtered, options) : filtered;
 }

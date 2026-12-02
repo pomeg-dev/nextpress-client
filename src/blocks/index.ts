@@ -5,6 +5,7 @@ import { BlockParser as BaseBlockParser, warmRegistry } from "./block-parser";
 import { coreBlocks } from "./core";
 import { getActiveRegistry, setActiveRegistry } from "./registry-store";
 import type { BlockRegistry, ParserContext } from "./types";
+import type { LocaleUrls } from "../i18n/locale-urls";
 
 export type {
   BlockRegistry,
@@ -84,7 +85,10 @@ export interface NextpressBlocks {
  * No `fs`, no `process.cwd()` (design rule 5) — resolution is pure registry
  * lookup.
  */
-export function createBlocks(ctx: NextpressContext): NextpressBlocks {
+export function createBlocks(
+  ctx: NextpressContext,
+  resolveLocaleUrls?: () => Promise<LocaleUrls>
+): NextpressBlocks {
   // Consumer entries win over core defaults for the same key (design rule 6).
   const registry: BlockRegistry = { ...coreBlocks, ...(ctx.blocks ?? {}) };
 
@@ -101,6 +105,11 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
       language: language ?? ctx.locales?.default,
       coreBlocks: ctx.coreBlocks,
     };
+    // Multilingual sites resolve the per-locale domain map first (an async
+    // server component). Single-language sites keep the plain synchronous path.
+    if (ctx.locales && resolveLocaleUrls) {
+      return React.createElement(LocalizedBlockParserJSX, { blocks, parser, resolveLocaleUrls });
+    }
     return React.createElement(BaseBlockParser, { blocks, parser });
   };
 
@@ -117,3 +126,27 @@ export function createBlocks(ctx: NextpressContext): NextpressBlocks {
 
   return { BlockParser, BlockRenderer, registry, register, warm };
 }
+
+async function LocalizedBlockParser({
+  blocks,
+  parser,
+  resolveLocaleUrls,
+}: {
+  blocks?: Block[] | null;
+  parser: ParserContext;
+  resolveLocaleUrls: () => Promise<LocaleUrls>;
+}): Promise<React.ReactElement> {
+  const { domains, defaultOrigin } = await resolveLocaleUrls();
+  return React.createElement(BaseBlockParser, {
+    blocks,
+    parser: domains ? { ...parser, domains, defaultOrigin } : parser,
+  });
+}
+
+// Async server components aren't assignable to the JSX element type in current
+// React typings (see block-parser.tsx); alias through `FC` for createElement.
+const LocalizedBlockParserJSX = LocalizedBlockParser as unknown as React.FC<{
+  blocks?: Block[] | null;
+  parser: ParserContext;
+  resolveLocaleUrls: () => Promise<LocaleUrls>;
+}>;

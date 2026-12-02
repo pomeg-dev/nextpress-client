@@ -275,6 +275,14 @@ export { useLocaleContext, LocaleContext } from "@pomeg-dev/nextpress-client/i18
 
 Re-exporting `useLocaleContext` and `LocaleContext` keeps existing `./providers` imports working.
 
+**Only if a language is served from its own domain** (the WordPress
+`locale_domains` setting or `locales.domains` is set): forward `domains`,
+`defaultOrigin` and optionally `initialLocale` from the layout to
+`NextpressLocaleProvider`, and switch headers and footers from the site's own
+`linkFilter` copy to the package's `linkFilter` wrapped in `useLocalizeUrl()`.
+The README's "Serving a language from its own domain" section has the wiring and
+the `next.config` exclusions. Sites without a domain map need none of this.
+
 ## Vercel env
 
 | Variable | Needed for |

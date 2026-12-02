@@ -11,6 +11,7 @@ import { decode } from "html-entities";
 import { stripTrailingSlash } from "../utils/url";
 import { hreflangCodes } from "../i18n/locale-tag";
 import type { NextpressLocalesConfig } from "../config";
+import { localizeUrl, originForLanguage, type LocaleDomains } from "../i18n/localize-url";
 
 const NOT_FOUND: Metadata = {
   title: "Not found",
@@ -33,7 +34,8 @@ function escapeRegExp(value: string): string {
  * `config.trailingSlash`); the default leaves them as WordPress sends them.
  * `locales` maps Polylang slugs to hreflang codes (`locales.hreflang`, else
  * `locales.tags`) and names the default language, whose URL also becomes
- * `x-default`.
+ * `x-default`. `domains` (per-locale domains, see `localizeUrl`) moves the
+ * URLs of a mapped language to its own origin; omit it for today's output.
  */
 export function buildMetadata(args: {
   post: any;
@@ -43,17 +45,27 @@ export function buildMetadata(args: {
   blogPublic?: string | number;
   trailingSlash?: boolean;
   locales?: NextpressLocalesConfig;
+  domains?: LocaleDomains | null;
 }): Metadata {
-  const { post, apiUrl, frontendUrl, path, blogPublic, trailingSlash = true, locales } = args;
+  const { post, apiUrl, frontendUrl, path, blogPublic, trailingSlash = true, locales, domains } =
+    args;
 
   if (!post || !post.yoastHeadJSON) return NOT_FOUND;
 
   const yoast = post.yoastHeadJSON;
   const apiUrlPattern = apiUrl ? new RegExp(escapeRegExp(apiUrl), "g") : null;
-  const siteUrl = (url: string) => (trailingSlash ? url : stripTrailingSlash(url));
+  const localize = (url: string) =>
+    domains ? localizeUrl(url, { domains, defaultOrigin: frontendUrl }) : url;
+  const siteUrl = (url: string) => {
+    const localized = localize(url);
+    return trailingSlash ? localized : stripTrailingSlash(localized);
+  };
+  const baseOrigin = domains
+    ? originForLanguage(post.language, domains, frontendUrl)
+    : frontendUrl;
 
   yoast.title = decode(yoast.title);
-  yoast.metadataBase = frontendUrl ? new URL(frontendUrl) : undefined;
+  yoast.metadataBase = baseOrigin ? new URL(baseOrigin) : undefined;
 
   if (yoast.canonical) {
     const canonical = siteUrl(
@@ -62,7 +74,7 @@ export function buildMetadata(args: {
     yoast.canonical = canonical;
     yoast.alternates = { canonical };
   } else if (!path || path === "") {
-    yoast.alternates = { canonical: `${frontendUrl}` };
+    yoast.alternates = { canonical: localize(`${frontendUrl}`) };
   } else {
     yoast.alternates = { canonical: siteUrl(`${frontendUrl}/${path}`) };
   }
