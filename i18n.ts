@@ -8,7 +8,7 @@ export {
   useLocalizeUrl,
   LocaleContext,
 } from "./src/i18n/locale-provider";
-export { localeTag } from "./src/i18n/locale-tag";
+export { localeTag, normalizeLocaleCode, tagsFromLanguages } from "./src/i18n/locale-tag";
 export {
   parseLocaleDomains,
   localizeUrl,

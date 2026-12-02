@@ -4,10 +4,17 @@
 export {
   BASE_SETTINGS_KEYS,
   LOCALE_DOMAINS_KEY,
+  LANGUAGES_KEY,
   generateSettingsKeys,
   resolveLocalizedSetting,
 } from "./settings-keys";
-export { localeTag, hreflangCodes } from "./locale-tag";
+export {
+  localeTag,
+  hreflangCodes,
+  normalizeLocaleCode,
+  tagsFromLanguages,
+  withLanguageTags,
+} from "./locale-tag";
 export {
   parseLocaleDomains,
   resolveLocaleDomains,
