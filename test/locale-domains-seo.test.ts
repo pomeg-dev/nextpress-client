@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { localizeSitemap, replaceWordPressUrls } from "../src/handlers/sitemap-proxy";
 import { slugForHost } from "../src/i18n/localize-url";
 import { createRobots } from "../src/seo/robots";
+import { detectLocale } from "../src/i18n/locale-provider";
 
 let host = "example.com";
 vi.mock("next/headers", () => ({
@@ -82,5 +83,15 @@ describe("robots with domains", () => {
     expect((await robots()).sitemap).toEqual([`${IE}/sitemap.xml`]);
     host = "example.com";
     expect((await robots()).sitemap).toEqual([`${SITE}/sitemap.xml`]);
+  });
+});
+
+describe("detectLocale with domains", () => {
+  const locales = { default: "en", available: ["en", "ie"] };
+  it("prefers the mapped host, then falls back to the path", () => {
+    expect(detectLocale("/cafe/", locales, IE, domains)).toBe("ie");
+    expect(detectLocale("/cafe/", locales, SITE, domains)).toBe("en");
+    expect(detectLocale("/ie/cafe/", locales, SITE, domains)).toBe("ie");
+    expect(detectLocale("/cafe/", locales, IE, null)).toBe("en");
   });
 });

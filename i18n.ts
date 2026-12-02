@@ -2,7 +2,12 @@
 // Kept separate from the package root so importing the provider never pulls
 // server-only code (node:crypto, next/server) into the browser bundle.
 
-export { LocaleProvider, useLocaleContext, LocaleContext } from "./src/i18n/locale-provider";
+export {
+  LocaleProvider,
+  useLocaleContext,
+  useLocalizeUrl,
+  LocaleContext,
+} from "./src/i18n/locale-provider";
 export { localeTag } from "./src/i18n/locale-tag";
 export {
   parseLocaleDomains,
