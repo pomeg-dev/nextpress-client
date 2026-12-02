@@ -13,6 +13,47 @@ function escapeRegExp(value: string): string {
 }
 
 /**
+ * Rewrite a Yoast sitemap from the WordPress host to the frontend host, keeping
+ * media and admin URLs on WordPress. Pure, so it can be tested in isolation.
+ */
+export function replaceWordPressUrls(
+  content: string,
+  wordpressUrl: string,
+  frontendUrl: string
+): string {
+  // Match the WordPress host under either protocol, so http and https URLs in
+  // the sitemap are both rewritten.
+  const hostnameRegex = new RegExp(
+    `https?://${escapeRegExp(wordpressUrl.replace(/^https?:\/\//, ""))}`,
+    "g"
+  );
+
+  let updated = content;
+
+  // Remove XSL stylesheet references to prevent CORS issues.
+  updated = updated.replace(/<\?xml-stylesheet[^>]*\?>/gi, "");
+
+  // Replace the WordPress domain with the frontend domain.
+  updated = updated.replace(hostnameRegex, frontendUrl);
+
+  // Keep WordPress URLs for media files and admin resources.
+  updated = updated.replace(
+    new RegExp(`${escapeRegExp(frontendUrl)}/wp-content/`, "g"),
+    `${wordpressUrl}/wp-content/`
+  );
+
+  const wordpressOnlyPaths = ["/wp-admin/", "/wp-includes/", "/wp-json/"];
+  wordpressOnlyPaths.forEach((p) => {
+    updated = updated.replace(
+      new RegExp(`${escapeRegExp(frontendUrl)}${p}`, "g"),
+      `${wordpressUrl}${p}`
+    );
+  });
+
+  return updated;
+}
+
+/**
  * Sitemap proxy route handler factory.
  *
  * Fetches Yoast sitemaps from WordPress and rewrites the WordPress hostname to
@@ -29,39 +70,6 @@ function escapeRegExp(value: string): string {
 export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: GetSettings) {
   const wordpressUrl = ctx.apiUrl;
   const { cacheMaxAge, staleWhileRevalidate } = ctx.sitemap;
-
-  // Match the WordPress host under either protocol, so http and https URLs in
-  // the sitemap are both rewritten.
-  const hostnameRegex = new RegExp(
-    `https?://${escapeRegExp(wordpressUrl.replace(/^https?:\/\//, ""))}`,
-    "g"
-  );
-
-  function replaceWordPressUrls(content: string, frontendUrl: string): string {
-    let updated = content;
-
-    // Remove XSL stylesheet references to prevent CORS issues.
-    updated = updated.replace(/<\?xml-stylesheet[^>]*\?>/gi, "");
-
-    // Replace the WordPress domain with the frontend domain.
-    updated = updated.replace(hostnameRegex, frontendUrl);
-
-    // Keep WordPress URLs for media files and admin resources.
-    updated = updated.replace(
-      new RegExp(`${escapeRegExp(frontendUrl)}/wp-content/`, "g"),
-      `${wordpressUrl}/wp-content/`
-    );
-
-    const wordpressOnlyPaths = ["/wp-admin/", "/wp-includes/", "/wp-json/"];
-    wordpressOnlyPaths.forEach((p) => {
-      updated = updated.replace(
-        new RegExp(`${escapeRegExp(frontendUrl)}${p}`, "g"),
-        `${wordpressUrl}${p}`
-      );
-    });
-
-    return updated;
-  }
 
   function buildWordPressSitemapUrl(slug: string[]): string {
     if (!slug || slug.length === 0) {
@@ -146,7 +154,7 @@ export function createSitemapProxyHandler(ctx: NextpressContext, getSettings?: G
         throw new Error("Upstream response was not XML");
       }
 
-      const processedContent = replaceWordPressUrls(content, frontendUrl);
+      const processedContent = replaceWordPressUrls(content, wordpressUrl, frontendUrl);
 
       return new NextResponse(processedContent, {
         status: 200,

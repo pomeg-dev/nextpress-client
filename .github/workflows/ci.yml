@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
 
   # Pack the package, install the tarball into playground/ and build and
   # smoke-test a real Next.js consumer against fixture WordPress responses.

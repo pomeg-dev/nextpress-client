@@ -26,7 +26,7 @@ type LocalesConfig = {
 };
 
 /** Detect the active locale from the pathname's first segment. */
-function detectLocale(pathname: string, locales: LocalesConfig): string {
+export function detectLocale(pathname: string, locales: LocalesConfig): string {
   const first = pathname.split("/").filter(Boolean)[0];
   if (first && locales.available.includes(first)) return first;
   return locales.default;
