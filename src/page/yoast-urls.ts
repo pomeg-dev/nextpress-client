@@ -3,6 +3,7 @@
 // tested in isolation.
 
 import { stripTrailingSlash } from "../utils/url";
+import { localizeUrlsInText, type LocaleDomains } from "../i18n/localize-url";
 
 export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,10 +27,20 @@ export function buildYoastRedirectUrl(
   return target.includes("http") ? redirectUrl : `${frontendUrl}/${redirectUrl}`;
 }
 
-/** Rewrite JSON-LD schema URLs from the WP host to the frontend host. */
-export function rewriteSchemaUrls(schema: any, apiUrl: string, frontendUrl: string): any {
+/**
+ * Rewrite JSON-LD schema URLs from the WP host to the frontend host, then move
+ * a mapped language's URLs (`@id`, `url`, …) to its own origin.
+ */
+export function rewriteSchemaUrls(
+  schema: any,
+  apiUrl: string,
+  frontendUrl: string,
+  domains?: LocaleDomains | null
+): any {
   if (!apiUrl) return schema;
-  return JSON.parse(
-    JSON.stringify(schema).replace(new RegExp(escapeRegExp(apiUrl), "g"), frontendUrl)
+  const rewritten = JSON.stringify(schema).replace(
+    new RegExp(escapeRegExp(apiUrl), "g"),
+    frontendUrl
   );
+  return JSON.parse(localizeUrlsInText(rewritten, domains, frontendUrl));
 }

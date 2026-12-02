@@ -1,6 +1,7 @@
 import { resolveConfig, type NextpressConfig } from "./config";
 import { createData } from "./data";
 import { createBlocks } from "./blocks";
+import { createLocaleUrlsResolver } from "./i18n/locale-urls";
 import { createAnalyticsApi, type NextpressAnalytics } from "./analytics";
 import { createSeoApi, type NextpressSeo } from "./seo";
 import { createPage } from "./page";
@@ -97,10 +98,11 @@ export {
 export function createNextpress(config: NextpressConfig) {
   const ctx = resolveConfig(config);
   const data = createData(ctx);
-  const blocks = createBlocks(ctx);
+  const localeUrls = createLocaleUrlsResolver(ctx, data.getSettings);
+  const blocks = createBlocks(ctx, localeUrls);
   const analytics = createAnalyticsApi(ctx);
   const seo = createSeoApi(ctx, data);
-  const page = createPage(ctx, { data, blocks });
+  const page = createPage(ctx, { data, blocks, localeUrls });
 
   // Note: the server-only handlers and preview API are NOT on this instance —
   // they pull `next/cache` / `next/headers` / `node:crypto`, and the instance

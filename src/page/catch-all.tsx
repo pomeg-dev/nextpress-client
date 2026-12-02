@@ -35,6 +35,8 @@ import { parseTemplateBlocks, additionalPostData } from "../utils/content";
 import { stripTrailingSlash, warnMissingFrontendUrl } from "../utils/url";
 import { buildMetadata, NOT_FOUND_METADATA } from "./metadata";
 import { buildYoastRedirectUrl, rewriteSchemaUrls } from "./yoast-urls";
+import { localizeUrl } from "../i18n/localize-url";
+import type { LocaleUrls } from "../i18n/locale-urls";
 
 /** The props Next.js passes to a page / `generateMetadata` in the app router. */
 export type CatchAllPageProps = {
@@ -198,9 +200,16 @@ const DEFAULT_COMING_SOON_PATH = "/coming-soon";
  */
 export function createPage(
   ctx: NextpressContext,
-  deps: { data: NextpressData; blocks: NextpressBlocks }
+  deps: {
+    data: NextpressData;
+    blocks: NextpressBlocks;
+    /** Per-locale domain map resolver; omit to keep every URL as it is today. */
+    localeUrls?: () => Promise<LocaleUrls>;
+  }
 ): NextpressPage {
   const { data, blocks } = deps;
+  const localeUrls =
+    deps.localeUrls ?? (async (): Promise<LocaleUrls> => ({ domains: null, defaultOrigin: "" }));
   const BlockParser = blocks.BlockParser;
 
   // The public site URL: explicit config wins, else the WP `frontend_url`
@@ -353,14 +362,19 @@ export function createPage(
       }
 
       // Yoast redirect.
+      const { domains } = await localeUrls();
+
       if (post?.yoastHeadJSON?.redirect) {
         const target: string = post.yoastHeadJSON.redirect;
+        const redirectUrl = buildYoastRedirectUrl(
+          target,
+          target.includes("http") ? "" : resolveFrontendUrl(settings),
+          ctx.trailingSlash
+        );
         permanentRedirect(
-          buildYoastRedirectUrl(
-            target,
-            target.includes("http") ? "" : resolveFrontendUrl(settings),
-            ctx.trailingSlash
-          )
+          domains
+            ? localizeUrl(redirectUrl, { domains, defaultOrigin: resolveFrontendUrl(settings) })
+            : redirectUrl
         );
       }
 
@@ -373,7 +387,12 @@ export function createPage(
       let schema: any = null;
       if (post?.yoastHeadJSON?.schema) {
         schema = ctx.apiUrl
-          ? rewriteSchemaUrls(post.yoastHeadJSON.schema, ctx.apiUrl, resolveFrontendUrl(settings))
+          ? rewriteSchemaUrls(
+              post.yoastHeadJSON.schema,
+              ctx.apiUrl,
+              resolveFrontendUrl(settings),
+              domains
+            )
           : post.yoastHeadJSON.schema;
       }
 
@@ -475,6 +494,7 @@ export function createPage(
         blogPublic: settings?.blog_public,
         trailingSlash: ctx.trailingSlash,
         locales: ctx.locales,
+        domains: (await localeUrls()).domains,
       });
     }
 

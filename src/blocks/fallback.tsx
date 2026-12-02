@@ -2,7 +2,7 @@ import React from "react";
 import Parser from "html-react-parser";
 import { BlockParser } from "./block-parser";
 import { linkFilter } from "../utils/url";
-import type { BlockComponentProps } from "./types";
+import { linkOptions, type BlockComponentProps } from "./types";
 
 /**
  * Safety-net renderer for blocks with no registry entry. Parses the block's raw
@@ -12,13 +12,14 @@ import type { BlockComponentProps } from "./types";
  * `linkFilter` takes the API URL from the parser context (design rule 3 — no
  * `process.env`); without a context it simply skips the rewrite.
  */
-export function Fallback({ parser, ...block }: BlockComponentProps) {
+export function Fallback({ parser, language, ...block }: BlockComponentProps) {
   const { innerHTML, innerBlocks } = block;
   const apiUrl = parser?.apiUrl;
+  const links = linkOptions(parser, language);
 
   const filterHrefs = (html: string) =>
     html.replace(/href="([^"]*)"/g, (_match, url) => {
-      const filteredUrl = linkFilter(url, apiUrl);
+      const filteredUrl = linkFilter(url, apiUrl, links);
       return `href="${filteredUrl}"`;
     });
 

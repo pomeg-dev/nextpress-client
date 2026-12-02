@@ -1,6 +1,7 @@
 import React from "react";
 import classNames from "classnames";
-import type { BlockComponentProps } from "../types";
+import { linkFilter } from "../../utils/url";
+import { linkOptions, type BlockComponentProps } from "../types";
 
 // Generic `core/button`. Renders the standard WordPress button markup
 // (`.wp-block-button` / `.wp-block-button__link`) with no brand component and no
@@ -39,7 +40,11 @@ function extractButtonProps(html: string) {
 
 const ButtonBlock: React.FC<BlockComponentProps> = ({ parser, language, ...block }) => {
   const { data } = block;
-  const { href, target, rel, text } = extractButtonProps(block.innerHTML);
+  const { href: rawHref, target, rel, text } = extractButtonProps(block.innerHTML);
+  // The href is passed through as WordPress wrote it, unless per-locale domains
+  // are on: then it is filtered so it points at the origin that serves it.
+  const links = linkOptions(parser, language);
+  const href = links ? linkFilter(rawHref, parser?.apiUrl, links) : rawHref;
   const backgroundColor = data?.style?.color?.background || data?.backgroundColor;
   const textColor = data?.style?.color?.text || data?.textColor;
 

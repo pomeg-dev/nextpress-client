@@ -1,15 +1,16 @@
 import React from "react";
 import Parser from "html-react-parser";
 import { linkFilter } from "../../utils/url";
-import type { BlockComponentProps } from "../types";
+import { linkOptions, type BlockComponentProps } from "../types";
 
 const Paragraph: React.FC<BlockComponentProps> = ({ parser, language, ...block }) => {
   const { data } = block;
   const apiUrl = parser?.apiUrl;
+  const links = linkOptions(parser, language);
 
   const filterHrefs = (html: string) =>
     html.replace(/href="([^"]*)"/g, (_match, url) => {
-      const filteredUrl = linkFilter(url, apiUrl);
+      const filteredUrl = linkFilter(url, apiUrl, links);
       return `href="${filteredUrl}"`;
     });
 
