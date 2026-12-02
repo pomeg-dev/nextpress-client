@@ -26,6 +26,9 @@ export const BASE_SETTINGS_KEYS = [
 /** WordPress setting holding the per-locale domain map (see `locales.domains`). */
 export const LOCALE_DOMAINS_KEY = "locale_domains";
 
+/** WordPress setting listing the Polylang languages (see `locales.tagsFromWordPress`). */
+export const LANGUAGES_KEY = "languages";
+
 /** Base keys that have per-locale variants (`before_content_<locale>`, …). */
 const LOCALIZED_BASE_KEYS = ["before_content", "after_content"] as const;
 
@@ -48,6 +51,8 @@ export function generateSettingsKeys(config: NextpressConfig): string[] {
   }
   // The per-locale domain map, so saving it in WordPress revalidates.
   if (config.locales) keys.push(LOCALE_DOMAINS_KEY);
+  // Polylang languages, for `locales.tagsFromWordPress`.
+  if (config.locales?.tagsFromWordPress) keys.push(LANGUAGES_KEY);
 
   keys.push(...(config.settings?.extraKeys ?? []));
 

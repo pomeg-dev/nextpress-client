@@ -36,6 +36,7 @@ import { stripTrailingSlash, warnMissingFrontendUrl } from "../utils/url";
 import { buildMetadata, NOT_FOUND_METADATA } from "./metadata";
 import { buildYoastRedirectUrl, rewriteSchemaUrls } from "./yoast-urls";
 import { localizeUrl } from "../i18n/localize-url";
+import { withLanguageTags } from "../i18n/locale-tag";
 import type { LocaleUrls } from "../i18n/locale-urls";
 
 /** The props Next.js passes to a page / `generateMetadata` in the app router. */
@@ -209,7 +210,8 @@ export function createPage(
 ): NextpressPage {
   const { data, blocks } = deps;
   const localeUrls =
-    deps.localeUrls ?? (async (): Promise<LocaleUrls> => ({ domains: null, defaultOrigin: "" }));
+    deps.localeUrls ??
+    (async (): Promise<LocaleUrls> => ({ domains: null, defaultOrigin: "", languageTags: null }));
   const BlockParser = blocks.BlockParser;
 
   // The public site URL: explicit config wins, else the WP `frontend_url`
@@ -486,6 +488,7 @@ export function createPage(
 
       if (!post) return NOT_FOUND_METADATA;
 
+      const { domains, languageTags } = await localeUrls();
       return buildMetadata({
         post,
         apiUrl: ctx.apiUrl,
@@ -493,8 +496,8 @@ export function createPage(
         path,
         blogPublic: settings?.blog_public,
         trailingSlash: ctx.trailingSlash,
-        locales: ctx.locales,
-        domains: (await localeUrls()).domains,
+        locales: ctx.locales && withLanguageTags(ctx.locales, languageTags),
+        domains,
       });
     }
 

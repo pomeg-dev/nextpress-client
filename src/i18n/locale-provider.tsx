@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
-import { localeTag } from "./locale-tag";
+import { localeTag, tagsFromLanguages, withLanguageTags } from "./locale-tag";
 import { localizeUrl, parseLocaleDomains, type LocaleDomains } from "./localize-url";
 
 export const LocaleContext = createContext<{
@@ -95,6 +95,10 @@ function HtmlLangUpdater() {
  * components can localize links with `useLocalizeUrl()`. `initialLocale` (e.g.
  * the page's `post.language`, from the server) sets the first render's locale,
  * avoiding a flash of the default language before detection runs.
+ *
+ * `languages` (optional): the WordPress `languages` setting. Each Polylang
+ * language's locale fills in `tags` for slugs without an explicit entry, so
+ * `<html lang>` and `Intl` get a real code instead of the slug.
  */
 export function LocaleProvider({
   children,
@@ -104,6 +108,7 @@ export function LocaleProvider({
   domains,
   defaultOrigin = "",
   initialLocale,
+  languages,
 }: {
   children: React.ReactNode;
   messages: Record<string, Record<string, unknown>>;
@@ -115,6 +120,8 @@ export function LocaleProvider({
   defaultOrigin?: string;
   /** Locale for the first render, before client-side detection. */
   initialLocale?: string;
+  /** The WordPress `languages` setting, to fill in `tags` (explicit tags win). */
+  languages?: unknown;
 }) {
   const pathname = usePathname();
   const [locale, setLocale] = useState(initialLocale ?? locales.default);
@@ -134,7 +141,13 @@ export function LocaleProvider({
   }, [pathname]);
 
   const activeMessages = messages[locale] ?? messages[locales.default] ?? {};
-  const tag = localeTag(locale, locales);
+  const effectiveLocales = useMemo(
+    () => (languages ? withLanguageTags(locales, tagsFromLanguages(languages)) : locales),
+    // Compare by value, as for `domains`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locales, JSON.stringify(languages ?? null)]
+  );
+  const tag = localeTag(locale, effectiveLocales);
 
   return (
     <LocaleContext.Provider

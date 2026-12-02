@@ -121,7 +121,7 @@ describe("createLocaleUrlsResolver", () => {
   it("never fetches for single-language sites", async () => {
     let calls = 0;
     const resolve = createLocaleUrlsResolver(ctx(), async () => (calls++, {}));
-    expect(await resolve()).toEqual({ domains: null, defaultOrigin: "" });
+    expect(await resolve()).toEqual({ domains: null, defaultOrigin: "", languageTags: null });
     expect(calls).toBe(0);
   });
 
@@ -131,7 +131,7 @@ describe("createLocaleUrlsResolver", () => {
       keys = k;
       return { locale_domains: { ie: `${IE}/` }, frontend_url: `${SITE}/` };
     });
-    expect(await resolve()).toEqual({ domains, defaultOrigin: SITE });
+    expect(await resolve()).toEqual({ domains, defaultOrigin: SITE, languageTags: null });
     expect(keys).toEqual(["locale_domains", "frontend_url"]);
   });
 
@@ -141,18 +141,18 @@ describe("createLocaleUrlsResolver", () => {
       ctx({ locales: { ...LOCALES, domains }, frontendUrl: SITE }),
       async () => (calls++, {})
     );
-    expect(await resolve()).toEqual({ domains, defaultOrigin: SITE });
+    expect(await resolve()).toEqual({ domains, defaultOrigin: SITE, languageTags: null });
     expect(calls).toBe(0);
   });
 
   it("turns off when the setting is absent or the fetch fails", async () => {
     expect(
       await createLocaleUrlsResolver(ctx({ locales: LOCALES }), async () => ({}))()
-    ).toEqual({ domains: null, defaultOrigin: "" });
+    ).toEqual({ domains: null, defaultOrigin: "", languageTags: null });
     expect(
       await createLocaleUrlsResolver(ctx({ locales: LOCALES }), async () => {
         throw new Error("down");
       })()
-    ).toEqual({ domains: null, defaultOrigin: "" });
+    ).toEqual({ domains: null, defaultOrigin: "", languageTags: null });
   });
 });

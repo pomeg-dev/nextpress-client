@@ -42,6 +42,14 @@ export interface NextpressLocalesConfig {
    * every URL as it is today. Invalid entries warn once and disable the map.
    */
   domains?: Record<string, string>;
+  /**
+   * Fill in `tags` (and so hreflang) for slugs that have no explicit entry from
+   * the WordPress `languages` setting (each Polylang language's locale, e.g.
+   * `en_IE` → `en-IE`). Explicit `tags` and `hreflang` still win; locales that
+   * aren't a valid language(-region) code are ignored. Default `false`: slugs
+   * without an entry are used as their own tag, as before.
+   */
+  tagsFromWordPress?: boolean;
 }
 
 export interface NextpressSettingsConfig {
