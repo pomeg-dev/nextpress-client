@@ -4,3 +4,10 @@
 
 export { LocaleProvider, useLocaleContext, LocaleContext } from "./src/i18n/locale-provider";
 export { localeTag } from "./src/i18n/locale-tag";
+export {
+  parseLocaleDomains,
+  localizeUrl,
+  localizeLanguages,
+  originForLanguage,
+} from "./src/i18n/localize-url";
+export type { LocaleDomains, LocalizeUrlOptions } from "./src/i18n/localize-url";

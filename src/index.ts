@@ -30,7 +30,15 @@ export {
   resolveLocalizedSetting,
   localeTag,
   hreflangCodes,
+  LOCALE_DOMAINS_KEY,
+  parseLocaleDomains,
+  resolveLocaleDomains,
+  localizeUrl,
+  localizeUrlsInText,
+  localizeLanguages,
+  originForLanguage,
 } from "./i18n";
+export type { LocaleDomains, LocalizeUrlOptions } from "./i18n";
 export { coreBlocks, Fallback } from "./blocks";
 export { createAnalyticsApi, defaultGetPageType } from "./analytics";
 export type { NextpressAnalytics } from "./analytics";

@@ -33,6 +33,15 @@ export interface NextpressLocalesConfig {
    * language's URL is also emitted as `x-default`.
    */
   hreflang?: Record<string, string | string[] | false>;
+  /**
+   * Serve a language from its own origin instead of a prefix on the default
+   * one: `{ ie: "https://example.ie" }`. Overrides the WordPress
+   * `locale_domains` setting. The consumer's next.config does the routing
+   * (redirect `/<slug>/*` to the origin, rewrite it back); the package makes
+   * canonical, hreflang, og:url, links, sitemaps and robots agree. Omit to keep
+   * every URL as it is today. Invalid entries warn once and disable the map.
+   */
+  domains?: Record<string, string>;
 }
 
 export interface NextpressSettingsConfig {
