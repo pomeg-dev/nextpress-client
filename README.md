@@ -291,6 +291,61 @@ What the package does with it:
   to the default language's. `useLocaleContext()` gives `locale` (the slug, for
   links) and `tag` (for `Intl.DateTimeFormat`, and it sets `<html lang>`).
 
+### Serving a language from its own domain
+
+Polylang in directory mode puts a language under a prefix (`/ie/…`). To serve it
+from its own origin instead (`https://example.ie/…`) while WordPress stays where
+it is, set the map in the WordPress settings (Nextpress → Locale domains, per
+subsite) or in config, which wins:
+
+```ts
+locales: {
+  default: "en",
+  available: ["en", "ie"],
+  domains: { ie: "https://example.ie" },   // optional override of the WP setting
+},
+```
+
+Your `next.config` owns the routing: on the default host, redirect `/ie/:path*`
+to `https://example.ie/:path*`; on `example.ie`, rewrite `/:path*` to
+`/ie/:path*`. **Exclude** `/api/*`, `/draft/*`, `/_next/*`, `robots.txt` and the
+sitemap files from that rewrite, and never redirect draft or preview requests to
+the language domain: the draft-mode cookie lives on the default origin.
+
+The package then makes its output agree:
+
+- canonical, og:url, `metadataBase`, hreflang, Yoast redirects and the JSON-LD
+  schema use the language's origin;
+- core paragraph/button links and the fallback block point at the origin that
+  serves them; on a mapped page, links to other languages become absolute;
+- the sitemap proxy lists each URL on one host only, and `robots.txt` names the
+  request host's sitemaps.
+
+Client components (headers, footers) get the map from the provider. Pass it from
+the root layout:
+
+```tsx
+const settings = await nextpress.data.getSettings(["locale_domains", "frontend_url"]);
+<LocaleProvider
+  locales={nextpress.config.locales}
+  messages={messages}
+  domains={settings?.locale_domains}
+  defaultOrigin={nextpress.config.frontendUrl ?? settings?.frontend_url}
+>
+```
+
+then localize links with the hook:
+
+```tsx
+const localize = useLocalizeUrl();
+<a href={localize(linkFilter(item.url, apiUrl))}>…</a>
+```
+
+With no map set (the default), every URL is exactly what it was before. An
+invalid map logs one warning and is ignored as a whole. After changing the map
+outside the WordPress settings page (wp-cli, a script), revalidate the
+`locale_domains` settings tag.
+
 ## Developing this package
 
 `npm run typecheck` is not enough: the tarball contents, a real `node_modules` install and `next build` have each broken while tsc passed. Before opening a PR, run:
