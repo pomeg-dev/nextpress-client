@@ -166,6 +166,22 @@ export function originForLanguage(
   return defaultOrigin;
 }
 
+/**
+ * The mapped slug whose origin serves `host` (a `Host` / `x-forwarded-host`
+ * value, possibly comma-separated), else `null`.
+ */
+export function slugForHost(
+  host: string | null | undefined,
+  domains: LocaleDomains | null | undefined
+): string | null {
+  if (!host || !domains) return null;
+  const requestHost = host.split(",")[0].trim().toLowerCase();
+  for (const [slug, origin] of Object.entries(domains)) {
+    if (new URL(origin).host === requestHost) return slug;
+  }
+  return null;
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

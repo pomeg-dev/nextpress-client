@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import type { NextpressContext } from "../config";
 import { resolveFrontendUrl, warnMissingFrontendUrl } from "../utils/url";
+import { slugForHost } from "../i18n/localize-url";
+import { createLocaleUrlsResolver } from "../i18n/locale-urls";
 
 /** Fetches settings when `config.frontendUrl` isn't set (see `resolveFrontendUrl`). */
 type GetSettings = (keys: string[]) => Promise<any>;
@@ -47,12 +49,15 @@ const DEFAULT_SITEMAPS = ["sitemap.xml", "post-sitemap.xml", "page-sitemap.xml"]
  * WordPress `frontend_url` setting (decision #1 / §6c) — no Vercel-URL guessing;
  * project-specific disallow paths and the sitemap file list come from config,
  * never baked into the package. `robots` is async because the settings fallback
- * fetches (Next supports an async `robots.ts` default export).
+ * fetches (Next supports an async `robots.ts` default export). With per-locale
+ * domains, a request on a mapped host lists that host's sitemaps.
  */
 export function createRobots(
   ctx: NextpressContext,
   getSettings: GetSettings
 ): () => Promise<MetadataRoute.Robots> {
+  const localeUrls = createLocaleUrlsResolver(ctx, getSettings);
+
   return async function robots(): Promise<MetadataRoute.Robots> {
     const seo = ctx.seo;
 
@@ -61,7 +66,17 @@ export function createRobots(
       return { rules: [{ userAgent: "*", disallow: "/" }] };
     }
 
-    const base = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
+    let base = await resolveFrontendUrl(ctx.frontendUrl, getSettings);
+
+    // Per-locale domains: list the sitemaps of the host this request is on.
+    // `next/headers` is loaded lazily so this module stays client-importable.
+    const { domains } = await localeUrls();
+    if (domains) {
+      const { headers } = await import("next/headers");
+      const h = await headers();
+      const slug = slugForHost(h.get("x-forwarded-host") ?? h.get("host"), domains);
+      if (slug) base = domains[slug];
+    }
     const extraDisallow = seo.robotsDisallow ?? [];
     const sitemapNames = seo.sitemaps ?? DEFAULT_SITEMAPS;
 
