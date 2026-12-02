@@ -291,6 +291,33 @@ What the package does with it:
   to the default language's. `useLocaleContext()` gives `locale` (the slug, for
   links) and `tag` (for `Intl.DateTimeFormat`, and it sets `<html lang>`).
 
+### Language codes from WordPress
+
+Rather than listing `tags` per slug, a site can take codes from Polylang: set
+`tagsFromWordPress: true` and every slug **without** an explicit `tags` or
+`hreflang` entry uses its Polylang locale (`en_IE` → `en-IE`) from the WordPress
+`languages` setting. This keeps one shared config working across subsites with
+different languages.
+
+```ts
+locales: { default: "en", available: ["en"], tagsFromWordPress: true },
+```
+
+- Precedence per slug: `hreflang[slug]`, then `tags[slug]`, then the WordPress
+  locale, then the slug itself.
+- Only language or language-region codes are used (`de_DE_formal` → `de-DE`);
+  anything else is ignored for that slug.
+- WordPress locales carry a region, so a slug that used to fall back to `fr`
+  becomes `fr-FR`. Both are valid hreflang; pin `hreflang: { fr: "fr" }` if you
+  want the broader code.
+- For `<html lang>` in the browser, pass the setting to the provider too:
+  `<LocaleProvider languages={settings?.languages} …>` (fetch
+  `getSettings(["languages"])` in the layout).
+- Editing a language in Polylang doesn't save the Nextpress settings page, so
+  revalidate the `languages` settings tag after changing locales.
+
+Off by default: without the flag, codes are exactly what they were.
+
 ### Serving a language from its own domain
 
 Polylang in directory mode puts a language under a prefix (`/ie/…`). To serve it
@@ -305,6 +332,9 @@ locales: {
   domains: { ie: "https://example.ie" },   // optional override of the WP setting
 },
 ```
+
+`locales` must be set for the map to apply, even on a site that lists only one
+language: single-language configs never fetch the per-locale settings.
 
 Your `next.config` owns the routing: on the default host, redirect `/ie/:path*`
 to `https://example.ie/:path*`; on `example.ie`, rewrite `/:path*` to
